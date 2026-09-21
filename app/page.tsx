@@ -126,9 +126,9 @@ export default function Home() {
     if(persist(useOne(itemsRef.current,item.id))) toast.success(`Updated ${item.name}`);
   }
   const summary = [
-    {filter:'all' as const,label:'In pantry',count:items.length,detail:'All purchases',icon:Package,tone:''},
-    {filter:'soon' as const,label:'Use soon',count:filterPantry(items,'all','soon',date).length,detail:'Today–7 days',icon:Clock3,tone:'amber'},
-    {filter:'past' as const,label:'Past estimate',count:filterPantry(items,'all','past',date).length,detail:'Before today',icon:CalendarClock,tone:'rose'},
+    {filter:'all' as const,label:'In pantry',count:items.length,icon:Package,tone:''},
+    {filter:'soon' as const,label:'Use soon',count:filterPantry(items,'all','soon',date).length,icon:Clock3,tone:'amber'},
+    {filter:'past' as const,label:'Past estimate',count:filterPantry(items,'all','past',date).length,icon:CalendarClock,tone:'rose'},
   ];
   const visible=filterPantry(items,locationFilter,freshnessFilter,date);
   const filtered=locationFilter!=='all' || freshnessFilter!=='all';
@@ -150,8 +150,8 @@ export default function Home() {
     <main className="workspace">
       <div className="page-heading"><div><p className="eyebrow">YOUR EVERYDAY KITCHEN</p><h1>My pantry<span>.</span></h1><p className="intro">Know what you have. Use what you love.</p></div><button className="primary add-button" onClick={()=>start()} disabled={!loaded||blocked}><Plus size={21}/>Add groceries</button></div>
       {error && <div role="alert" className="error-banner">{error}</div>}
-      <div className="overview summary-counts" role="group" aria-label="Filter by pantry summary">{summary.map(({filter,label,count,detail,icon:Icon,tone})=><button key={filter} className="summary-button" disabled={!loaded} aria-pressed={freshnessFilter===filter && locationFilter==='all'} onClick={()=>{setLocationFilter('all');setFreshnessFilter(filter);}}>
-        <span className={`overview-icon ${tone}`}><Icon size={21}/></span><span className="summary-copy"><strong>{loaded ? count : '—'}</strong><span className="summary-label">{label}</span><span className="summary-detail">{detail}</span></span>
+      <div className="overview summary-counts" role="group" aria-label="Filter by pantry summary">{summary.map(({filter,label,count,icon:Icon,tone})=><button key={filter} className="summary-button" disabled={!loaded} aria-pressed={freshnessFilter===filter && locationFilter==='all'} onClick={()=>{setLocationFilter('all');setFreshnessFilter(filter);}}>
+        <span className={`overview-icon ${tone}`}><Icon size={21}/></span><span className="summary-copy"><strong>{loaded ? count : '—'}</strong><span className="summary-label">{label}</span></span>
       </button>)}</div>
       {!loaded ? <div className="card-grid" aria-label="Loading pantry"><Skeleton className="h-48"/><Skeleton className="h-48"/></div> : blocked && !items.length ? <Empty><EmptyHeader><EmptyTitle>Your pantry is protected</EmptyTitle><EmptyDescription>We won’t replace saved items we can’t read. Resolve the storage message above and reopen DigiPan.</EmptyDescription></EmptyHeader></Empty> : !items.length ? <div className="empty-layout"><Empty className="empty-pantry"><EmptyHeader><span className="empty-number">01 / STOCK YOUR SHELVES</span><EmptyTitle className="empty-title">Your next good meal<br/>starts here.</EmptyTitle><EmptyDescription className="empty-copy">Just got back from the grocery store? Add your first few items. We’ll help you remember what to use next.</EmptyDescription></EmptyHeader><button className="primary" onClick={()=>start()}><Plus size={20}/>Add your first groceries</button><span className="small-note">A few ingredients. A good place to start.</span></Empty><div className="food-photo"><img src="/groceries.jpg" alt="Fresh vegetables ready for your next meal"/><div className="photo-caption"><span>LESS FORGOTTEN.<br/>MORE ENJOYED.</span><ArrowUpRight size={28}/></div><a className="photo-credit" href="https://unsplash.com/photos/green-chili-and-red-chili-peppers-mvu1-Gzg1tg" target="_blank" rel="noreferrer">Photo: Markus Spiske / Unsplash</a></div></div> : <>
         <div className="pantry-toolbar">
