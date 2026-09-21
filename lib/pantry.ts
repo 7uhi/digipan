@@ -59,3 +59,39 @@ export function saveSnapshot(storage: Pick<Storage, 'getItem' | 'setItem'>, expe
   storage.setItem(STORAGE_KEY, raw);
   return raw;
 }
+
+// Preferences have their own key so older pantry snapshots and custom units remain intact.
+export const UNIT_PREFERENCES_KEY = 'digipan.units.v1';
+export type UnitPreferences = Record<string, string>;
+export function foodKey(name: string) { return name.trim().toLowerCase().replace(/\s+/g, ' '); }
+export function readUnitPreferences(storage: Pick<Storage, 'getItem'>): UnitPreferences {
+  const raw = storage.getItem(UNIT_PREFERENCES_KEY);
+  if (raw === null) return Object.create(null) as UnitPreferences;
+  const data = JSON.parse(raw);
+  if (!data || data.version !== 1 || !data.units || typeof data.units !== 'object' || Array.isArray(data.units)) throw new Error('Could not read unit preferences.');
+  const units: UnitPreferences = Object.create(null);
+  for (const [name, unit] of Object.entries(data.units)) {
+    if (!name || typeof unit !== 'string' || !unit.trim() || unit.length > 30) throw new Error('Invalid unit preference.');
+    units[name] = unit;
+  }
+  return units;
+}
+export function suggestedUnit(name: string, preferences: UnitPreferences, items: Item[]): string {
+  const key = foodKey(name);
+  if (Object.hasOwn(preferences, key)) return preferences[key];
+  // Existing purchases provide a useful initial default without rewriting stored data.
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (foodKey(items[index].name) === key) return items[index].unit;
+  }
+  return FOODS.find(food => foodKey(food.name) === key)?.unit ?? 'items';
+}
+export function rememberUnit(storage: Pick<Storage, 'getItem' | 'setItem'>, name: string, unit: string) {
+  const key = foodKey(name);
+  const cleanUnit = unit.trim();
+  if (!key || !cleanUnit || cleanUnit.length > 30) throw new Error('Invalid unit preference.');
+  // Read the latest preferences at write time to retain choices saved in other tabs.
+  const units = readUnitPreferences(storage);
+  units[key] = cleanUnit;
+  storage.setItem(UNIT_PREFERENCES_KEY, JSON.stringify({ version: 1, units }));
+  return units;
+}

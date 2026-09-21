@@ -48,3 +48,32 @@ test('saving is atomic from the app perspective; failures leave previous state i
  assert.throws(()=>saveSnapshot({...storage,setItem:()=>{throw Error('QuotaExceeded');}},raw,[]));
  assert.deepEqual(decode(raw),[egg]);
 });
+
+test('unit defaults prioritize remembered choices, existing purchases, then catalog', async()=>{
+ const {suggestedUnit}=await import('../lib/pantry.ts');
+ assert.equal(suggestedUnit(' GREEN   ONIONS ',{},[]),'bunches');
+ assert.equal(suggestedUnit('Spinach',{},[]),'items');
+ assert.equal(suggestedUnit('spinach',{},[{...egg,name:'Spinach',unit:'bags'}]),'bags');
+ assert.equal(suggestedUnit('EGGS',{eggs:'cartons'},[egg]),'cartons');
+ assert.equal(suggestedUnit('toString',{},[]),'items');
+});
+test('unit preferences survive pantry removal and preserve unrelated preferences', async()=>{
+ const {rememberUnit,readUnitPreferences,suggestedUnit}=await import('../lib/pantry.ts');
+ let raw=null;
+ const storage={getItem:()=>raw,setItem:(_key,value)=>{raw=value;}};
+ rememberUnit(storage,'Spinach','bags');
+ rememberUnit(storage,' Green   Onions ','packs');
+ assert.equal(suggestedUnit('spinach',readUnitPreferences(storage),[]),'bags');
+ rememberUnit(storage,'SPINACH','bunches');
+ const preferences=readUnitPreferences(storage);
+ assert.equal(preferences.spinach,'bunches');
+ assert.equal(preferences['green onions'],'packs');
+});
+test('invalid or unwritable unit preferences do not overwrite existing data', async()=>{
+ const {rememberUnit}=await import('../lib/pantry.ts');
+ let raw='broken preferences';
+ const storage={getItem:()=>raw,setItem:(_key,value)=>{raw=value;}};
+ assert.throws(()=>rememberUnit(storage,'Spinach','bags'));
+ assert.equal(raw,'broken preferences');
+ assert.throws(()=>rememberUnit({getItem:()=>null,setItem:()=>{throw Error('QuotaExceeded');}},'Spinach','bags'));
+});

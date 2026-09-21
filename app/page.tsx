@@ -8,9 +8,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { UnitPicker } from '@/components/unit-picker';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
-import { FOODS, SOURCE, STORAGE_KEY, type Item, type Location, today, addDays, remaining, freshness, validateItem, decode, useOne, saveSnapshot } from '@/lib/pantry';
+import { FOODS, SOURCE, STORAGE_KEY, type Item, type Location, today, addDays, remaining, freshness, validateItem, decode, useOne, saveSnapshot, foodKey, suggestedUnit, readUnitPreferences, rememberUnit } from '@/lib/pantry';
 
 const locations: Location[] = ['Fridge','Freezer','Pantry'];
 const locationIcons = { Fridge: Refrigerator, Freezer: Snowflake, Pantry: Package };
@@ -60,10 +61,14 @@ export default function Home() {
       itemsRef.current=next; setItems(next); setError(''); return true;
     } catch { setError('Could not save your changes. Check available browser storage and try again. Your previous pantry is unchanged.'); return false; }
   }
+  function rememberSavedUnit(item: Item) {
+    try { rememberUnit(localStorage,item.name,item.unit); }
+    catch { toast.warning('Your item was saved, but its unit preference could not be remembered on this device.'); }
+  }
   const agentActions = useRef({ list: () => itemsRef.current, add: (item: Item) => false });
   agentActions.current = {
     list: () => { if (!loaded || blocked) throw new Error('Pantry storage is unavailable.'); return itemsRef.current; },
-    add: (item: Item) => { let saved=false; flushSync(()=>{saved=persist([...itemsRef.current,item]);}); return saved; },
+    add: (item: Item) => { let saved=false; flushSync(()=>{saved=persist([...itemsRef.current,item]);if(saved) rememberSavedUnit(item);}); return saved; },
   };
   useEffect(() => registerPantryTools({list:()=>agentActions.current.list(), add:item=>agentActions.current.add(item)}), []);
 
@@ -74,7 +79,11 @@ export default function Home() {
   }
   function suggest(name: string) {
     const food=FOODS.find(f=>f.name.toLowerCase()===name.toLowerCase());
-    setDraft(d=>({...d,name,...(food && d.location==='Fridge' && d.mode==='duration' ? {days:String(food.days),unit:food.unit,suggested:true} : d.suggested ? {days:'',suggested:false} : {})}));
+    let preferences = {};
+    try { preferences = readUnitPreferences(localStorage); } catch { /* Pantry entry still works if preferences cannot be read. */ }
+    setDraft(d=>({...d,name,
+      ...(foodKey(d.name) !== foodKey(name) ? {unit:suggestedUnit(name,preferences,itemsRef.current)} : {}),
+      ...(food && d.location==='Fridge' && d.mode==='duration' ? {days:String(food.days),suggested:true} : d.suggested ? {days:'',suggested:false} : {})}));
   }
   function changeLocation(location: Location) {
     setDraft(d=>({...d,location,...(d.suggested ? {days:'',suggested:false} : {})}));
@@ -88,7 +97,7 @@ export default function Home() {
       if (item.purchased > today()) throw new Error('Choose today or an earlier purchase date.');
       const next=editing ? itemsRef.current.map(i=>i.id===editing ? item : i) : [...itemsRef.current,item];
       if (editing && !itemsRef.current.some(i=>i.id===editing)) throw new Error('This item was removed in another window. Close this form and try again.');
-      if(persist(next)) { setOpen(false); toast.success(editing ? 'Item updated' : `${item.name} added`); }
+      if(persist(next)) { rememberSavedUnit(item); setOpen(false); toast.success(editing ? 'Item updated' : `${item.name} added`); }
       else setFormError('Changes could not be saved. Check the message on your pantry.');
     } catch(e) { setFormError(e instanceof Error ? e.message : 'Check the item details.'); }
   }
@@ -132,7 +141,7 @@ export default function Home() {
       <form onSubmit={save} className="grocery-form">
         <label>Item name<input required maxLength={100} value={draft.name} onChange={e=>suggest(e.target.value)} placeholder="e.g. Eggs, green onions, rice" autoComplete="off"/></label>
         {!editing && !draft.name && <div className="quick-add"><span>QUICK PICKS</span><div>{FOODS.slice(0,4).map(f=><button type="button" key={f.name} onClick={()=>suggest(f.name)}>{f.name}<Plus size={14}/></button>)}</div></div>}
-        <div className="form-row"><label>Quantity<input type="number" required min="0.000001" step="any" inputMode="decimal" value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></label><label>Unit<input required maxLength={30} value={draft.unit} onChange={e=>setDraft({...draft,unit:e.target.value})} placeholder="items, packs, kg…"/></label></div>
+        <div className="form-row"><label>Quantity<input type="number" required min="0.000001" step="any" inputMode="decimal" value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></label><UnitPicker key={foodKey(draft.name)} value={draft.unit} onChange={unit=>setDraft(d=>({...d,unit}))}/></div>
         <div className="field"><label id="location-label">Keep it in</label><Select value={draft.location} onValueChange={v=>changeLocation(v as Location)}><SelectTrigger aria-labelledby="location-label"><SelectValue/></SelectTrigger><SelectContent>{locations.map(l=><SelectItem key={l} value={l}>{l}</SelectItem>)}</SelectContent></Select></div>
         <label>Purchase date<input type="date" required max={date || today()} value={draft.purchased} onChange={e=>setDraft({...draft,purchased:e.target.value})}/></label>
         <div className="freshness-fields"><div className="field"><label id="date-mode-label">Freshness estimate</label><Select value={draft.mode} onValueChange={mode=>setDraft(d=>({...d,mode,suggested:false,target:mode==='date' ? targetPreview : d.target}))}><SelectTrigger aria-labelledby="date-mode-label"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="duration">Days from purchase</SelectItem><SelectItem value="date">Enter a package or target date</SelectItem></SelectContent></Select></div>
