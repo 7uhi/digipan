@@ -95,3 +95,18 @@ export function rememberUnit(storage: Pick<Storage, 'getItem' | 'setItem'>, name
   storage.setItem(UNIT_PREFERENCES_KEY, JSON.stringify({ version: 1, units }));
   return units;
 }
+
+export type PantryView = 'list' | 'cards';
+export type FreshnessFilter = 'all' | 'soon' | 'past' | 'later';
+export const VIEW_KEY = 'digipan.view.v1';
+export function readPantryView(storage: Pick<Storage, 'getItem'>): PantryView {
+  try { return storage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list'; }
+  catch { return 'list'; }
+}
+export function filterPantry(items: Item[], location: Location | 'all', freshness: FreshnessFilter, date: string): Item[] {
+  return items.filter(item => {
+    if (location !== 'all' && item.location !== location) return false;
+    const days = remaining(item.target, date);
+    return freshness === 'all' || (freshness === 'soon' && days >= 0 && days <= 7) || (freshness === 'past' && days < 0) || (freshness === 'later' && days > 7);
+  }).sort((a,b) => a.target.localeCompare(b.target) || a.name.localeCompare(b.name));
+}

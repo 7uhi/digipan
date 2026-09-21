@@ -3,15 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { registerPantryTools } from '@/lib/webmcp';
-import { Plus, Leaf, Clock3, Package, Refrigerator, Snowflake, ArrowUpRight, Minus, Check, Pencil, Trash2, ShieldCheck } from 'lucide-react';
+import { Plus, Leaf, Clock3, Package, Refrigerator, Snowflake, ArrowUpRight, Minus, Check, Pencil, Trash2, ShieldCheck, List, LayoutGrid, ChevronRight } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { UnitPicker } from '@/components/unit-picker';
 import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
-import { FOODS, SOURCE, STORAGE_KEY, type Item, type Location, today, addDays, remaining, freshness, validateItem, decode, useOne, saveSnapshot, foodKey, suggestedUnit, readUnitPreferences, rememberUnit } from '@/lib/pantry';
+import { FOODS, SOURCE, STORAGE_KEY, type Item, type Location, today, addDays, remaining, freshness, validateItem, decode, useOne, saveSnapshot, foodKey, suggestedUnit, readUnitPreferences, rememberUnit, type PantryView, type FreshnessFilter, VIEW_KEY, readPantryView, filterPantry } from '@/lib/pantry';
 
 const locations: Location[] = ['Fridge','Freezer','Pantry'];
 const locationIcons = { Fridge: Refrigerator, Freezer: Snowflake, Pantry: Package };
@@ -31,6 +32,13 @@ export default function Home() {
   const [draft,setDraft] = useState<Draft>(newDraft);
   const [formError,setFormError] = useState('');
   const [undo,setUndo] = useState<Item | null>(null);
+  const [view,setView] = useState<PantryView>('list');
+  const [locationFilter,setLocationFilter] = useState<Location | 'all'>('all');
+  const [freshnessFilter,setFreshnessFilter] = useState<FreshnessFilter>('all');
+  const [selectedId,setSelectedId] = useState<string | null>(null);
+  const detailOrigin = useRef<HTMLButtonElement | null>(null);
+  const selected = items.find(item=>item.id===selectedId);
+
 
   useEffect(()=>{
     const read = () => {
@@ -42,14 +50,23 @@ export default function Home() {
       setLoaded(true);
     };
     read();
+    try { setView(readPantryView(localStorage)); } catch { /* Keep the default view when storage access is blocked. */ }
     const refresh=()=>setDate(today()); refresh();
-    const onStorage=(event: StorageEvent)=>{ if (event.key === STORAGE_KEY || event.key === null) read(); };
+    const onStorage=(event: StorageEvent)=>{ if (event.key === STORAGE_KEY || event.key === null) read(); if(event.key === VIEW_KEY || event.key === null) { try { setView(readPantryView(localStorage)); } catch { /* Keep the current view. */ } } };
     window.addEventListener('storage',onStorage);
     window.addEventListener('focus',refresh);
     document.addEventListener('visibilitychange',refresh);
     const timer=window.setInterval(refresh,1000);
     return ()=>{clearInterval(timer);window.removeEventListener('storage',onStorage);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
   },[]);
+
+  function changeView(value: string) {
+    if(value !== 'list' && value !== 'cards') return;
+    setView(value);
+    try { localStorage.setItem(VIEW_KEY,value); }
+    catch { toast.warning('View changed, but this device could not remember your preference.'); }
+  }
+  function clearFilters() { setLocationFilter('all'); setFreshnessFilter('all'); }
 
   function persist(next: Item[]) {
     if (!loaded || blocked) return false;
@@ -102,7 +119,7 @@ export default function Home() {
     } catch(e) { setFormError(e instanceof Error ? e.message : 'Check the item details.'); }
   }
   function remove(item: Item, reason: string) {
-    if(persist(itemsRef.current.filter(i=>i.id!==item.id))) { setUndo(item);toast.success(`${item.name} ${reason}`); }
+    if(persist(itemsRef.current.filter(i=>i.id!==item.id))) { if(selectedId===item.id) setSelectedId(null); setUndo(item);toast.success(`${item.name} ${reason}`); }
   }
   function consume(item: Item) {
     if (item.quantity <= 1) {remove(item,'finished'); return;}
@@ -110,7 +127,8 @@ export default function Home() {
   }
   const sorted=[...items].sort((a,b)=>a.target.localeCompare(b.target)||a.name.localeCompare(b.name));
   const soon=sorted.filter(i=>remaining(i.target,date)<=7);
-  const later=sorted.filter(i=>remaining(i.target,date)>7);
+  const visible=filterPantry(items,locationFilter,freshnessFilter,date);
+  const filtered=locationFilter!=='all' || freshnessFilter!=='all';
   const food=FOODS.find(f=>f.name.toLowerCase()===draft.name.toLowerCase());
   const targetPreview=draft.mode==='date' ? draft.target : draft.days.trim() ? addDays(draft.purchased,Number(draft.days)) : '';
 
@@ -131,12 +149,35 @@ export default function Home() {
       {error && <div role="alert" className="error-banner">{error}</div>}
       <div className="overview"><div><span className="overview-icon"><Package size={21}/></span><div><strong>{loaded ? items.length : '—'}</strong><span>items in your pantry</span></div></div><div><span className="overview-icon amber"><Clock3 size={21}/></span><div><strong>{loaded ? soon.length : '—'}</strong><span>to keep an eye on</span></div></div><div className="overview-note"><Leaf size={23}/><p>Good food deserves<br/>to be enjoyed.</p></div></div>
       {!loaded ? <div className="card-grid" aria-label="Loading pantry"><Skeleton className="h-48"/><Skeleton className="h-48"/></div> : blocked && !items.length ? <Empty><EmptyHeader><EmptyTitle>Your pantry is protected</EmptyTitle><EmptyDescription>We won’t replace saved items we can’t read. Resolve the storage message above and reopen DigiPan.</EmptyDescription></EmptyHeader></Empty> : !items.length ? <div className="empty-layout"><Empty className="empty-pantry"><EmptyHeader><span className="empty-number">01 / STOCK YOUR SHELVES</span><EmptyTitle className="empty-title">Your next good meal<br/>starts here.</EmptyTitle><EmptyDescription className="empty-copy">Just got back from the grocery store? Add your first few items. We’ll help you remember what to use next.</EmptyDescription></EmptyHeader><button className="primary" onClick={()=>start()}><Plus size={20}/>Add your first groceries</button><span className="small-note">A few ingredients. A good place to start.</span></Empty><div className="food-photo"><img src="/groceries.jpg" alt="Fresh vegetables ready for your next meal"/><div className="photo-caption"><span>LESS FORGOTTEN.<br/>MORE ENJOYED.</span><ArrowUpRight size={28}/></div><a className="photo-credit" href="https://unsplash.com/photos/green-chili-and-red-chili-peppers-mvu1-Gzg1tg" target="_blank" rel="noreferrer">Photo: Markus Spiske / Unsplash</a></div></div> : <>
-        <section className="pantry-section"><div className="section-heading"><h2><Clock3 size={21}/>Use soon <span>{soon.length}</span></h2><p>Next 7 days, oldest first</p></div>{soon.length ? <div className="card-grid">{soon.map(card)}</div> : <div className="all-clear"><Check size={19}/>Nothing needs your attention in the next week.</div>}</section>
-        {later.length>0 && <section className="pantry-section"><div className="section-heading"><h2>The rest of your pantry <span>{later.length}</span></h2><p>Sorted by estimated date</p></div><div className="card-grid">{later.map(card)}</div></section>}
+        <div className="pantry-toolbar">
+          <div className="pantry-filters">
+            <div className="field"><label id="storage-filter-label">Storage</label><Select value={locationFilter} onValueChange={value=>setLocationFilter(value as Location | 'all')}><SelectTrigger aria-labelledby="storage-filter-label"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All locations</SelectItem>{locations.map(location=><SelectItem key={location} value={location}>{location}</SelectItem>)}</SelectContent></Select></div>
+            <div className="field"><label id="freshness-filter-label">Freshness</label><Select value={freshnessFilter} onValueChange={value=>setFreshnessFilter(value as FreshnessFilter)}><SelectTrigger aria-labelledby="freshness-filter-label"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All dates</SelectItem><SelectItem value="soon">Use soon · 0–7 days</SelectItem><SelectItem value="past">Past estimate</SelectItem><SelectItem value="later">More than 7 days</SelectItem></SelectContent></Select></div>
+          </div>
+          <ToggleGroup type="single" value={view} onValueChange={changeView} aria-label="Pantry view" className="view-toggle"><ToggleGroupItem value="list" aria-label="List view"><List size={18}/>List</ToggleGroupItem><ToggleGroupItem value="cards" aria-label="Cards view"><LayoutGrid size={18}/>Cards</ToggleGroupItem></ToggleGroup>
+        </div>
+        <div className="results-heading"><p role="status">{filtered ? `${visible.length} of ${items.length}` : items.length} {items.length===1?'item':'items'} · Soonest date first</p>{filtered && <button onClick={clearFilters}>Clear filters</button>}</div>
+        {!visible.length ? <Empty className="filtered-empty"><EmptyHeader><EmptyTitle>No matching groceries</EmptyTitle><EmptyDescription>Try another storage location or freshness range.</EmptyDescription></EmptyHeader><button className="primary" onClick={clearFilters}>Clear filters</button></Empty> : view==='cards' ? <div className="card-grid">{visible.map(card)}</div> : <ul className="pantry-list" aria-label="Pantry items">{visible.map(item=>{
+          const status=freshness(remaining(item.target,date));
+          const Icon=locationIcons[item.location];
+          return <li key={item.id}><button className="pantry-row" aria-haspopup="dialog" onClick={event=>{detailOrigin.current=event.currentTarget;setSelectedId(item.id);}}>
+            <span className="row-main"><span className="row-title">{item.name}</span><span className="row-meta">{item.quantity} {item.unit}<span aria-hidden="true"> · </span><Icon size={14}/>{item.location}</span></span>
+            <span className={`row-freshness ${status.tone}`}><span className="sr-only">{status.label}: </span>{status.detail}</span><ChevronRight size={18} className="row-chevron"/>
+          </button></li>;
+        })}</ul>}
       </>}
       <footer className="pantry-footer"><p><ShieldCheck size={17}/>Saved on this device. Clearing browser data removes your pantry.</p><p>Freshness dates are estimates, not a guarantee of food safety.</p></footer>
     </main>
     {undo && <div className="undo-bar" role="status"><span>{undo.name} removed</span><button onClick={()=>{if(persist([...itemsRef.current.filter(i=>i.id!==undo.id),undo])) setUndo(null);}}>Undo</button><button aria-label="Dismiss undo" onClick={()=>setUndo(null)}>×</button></div>}
+    <Sheet open={!!selected} onOpenChange={value=>{if(!value) setSelectedId(null);}}><SheetContent className="grocery-sheet" onCloseAutoFocus={event=>{if(detailOrigin.current?.isConnected){event.preventDefault();detailOrigin.current.focus();}}}>
+      {selected && <><SheetHeader><p className="eyebrow">IN YOUR PANTRY</p><SheetTitle className="sheet-title detail-title">{selected.name}</SheetTitle><SheetDescription>{selected.quantity} {selected.unit} · {selected.location}</SheetDescription></SheetHeader>
+        <div className="item-details"><div className={`freshness ${freshness(remaining(selected.target,date)).tone}`}><Clock3 size={17}/><span>{freshness(remaining(selected.target,date)).label}</span><strong>{freshness(remaining(selected.target,date)).detail}</strong></div>
+          <dl className="detail-dates"><div><dt>Purchased</dt><dd>{formatDate(selected.purchased)}</dd></div><div><dt>Estimated date</dt><dd>{formatDate(selected.target)}</dd></div></dl>
+          <button className="primary" disabled={blocked} onClick={()=>{detailOrigin.current=null;setSelectedId(null);start(selected);}}><Pencil size={18}/>Edit item</button>
+          <div className="detail-actions"><button disabled={blocked} onClick={()=>consume(selected)}><Minus size={18}/>Used one</button><button disabled={blocked} onClick={()=>remove(selected,'finished')}><Check size={18}/>Finished</button><button disabled={blocked} onClick={()=>remove(selected,'removed')}><Trash2 size={18}/>Threw away</button></div>
+          <p className="help-text">Freshness dates are estimates, not a guarantee of food safety.</p>
+        </div></>}
+    </SheetContent></Sheet>
     <Sheet open={open} onOpenChange={setOpen}><SheetContent className="grocery-sheet"><SheetHeader><p className="eyebrow">MAKE ROOM FOR SOMETHING GOOD</p><SheetTitle className="sheet-title">{editing ? 'Edit item' : 'Add groceries'}</SheetTitle><SheetDescription>Each purchase gets its own freshness countdown.</SheetDescription></SheetHeader>
       <form onSubmit={save} className="grocery-form">
         <label>Item name<input required maxLength={100} value={draft.name} onChange={e=>suggest(e.target.value)} placeholder="e.g. Eggs, green onions, rice" autoComplete="off"/></label>

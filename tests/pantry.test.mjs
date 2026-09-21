@@ -77,3 +77,22 @@ test('invalid or unwritable unit preferences do not overwrite existing data', as
  assert.equal(raw,'broken preferences');
  assert.throws(()=>rememberUnit({getItem:()=>null,setItem:()=>{throw Error('QuotaExceeded');}},'Spinach','bags'));
 });
+
+test('storage and freshness filters intersect, sort by date, and preserve inventory', async()=>{
+ const {filterPantry}=await import('../lib/pantry.ts');
+ const date='2026-09-21';
+ const items=[{...egg,id:'later',target:'2026-09-29'}, {...egg,id:'week',target:'2026-09-28'}, {...egg,id:'past',target:'2026-09-20'}, {...egg,id:'today',target:date}, {...egg,id:'frozen',location:'Freezer',target:'2026-09-23'}];
+ const original=structuredClone(items);
+ assert.deepEqual(filterPantry(items,'all','all',date).map(i=>i.id),['past','today','frozen','week','later']);
+ assert.deepEqual(filterPantry(items,'Fridge','soon',date).map(i=>i.id),['today','week']);
+ assert.deepEqual(filterPantry(items,'all','past',date).map(i=>i.id),['past']);
+ assert.deepEqual(filterPantry(items,'all','later',date).map(i=>i.id),['later']);
+ assert.deepEqual(filterPantry(items,'Pantry','soon',date),[]);
+ assert.deepEqual(items,original);
+});
+test('view preference defaults to list and restores only recognized values', async()=>{
+ const {readPantryView}=await import('../lib/pantry.ts');
+ for(const value of [null,'list','invalid']) assert.equal(readPantryView({getItem:()=>value}),'list');
+ assert.equal(readPantryView({getItem:()=> 'cards'}),'cards');
+ assert.equal(readPantryView({getItem:()=>{throw Error('Storage blocked');}}),'list');
+});

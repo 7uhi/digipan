@@ -26,3 +26,5 @@ Sources:
 Optional WebMCP tools register only in supporting browsers: `list_pantry_items` and `add_pantry_item`. They share the pantry's validation and persistence flow. A supported browser context was unavailable for runtime contract verification; these tools remain unverified in-browser.
 
 Quantity units use a short dropdown with More units and a custom option. Successful saves remember the last unit per food on this device, matching names regardless of capitalization or extra spaces. Remembered units take priority over existing purchases and catalog defaults. Preferences live separately from pantry entries and survive removal of an item. Failed/cancelled item saves do not change preferences.
+
+The pantry opens as a compact list by default. List/Cards choice is saved separately on this device. Storage and freshness filters combine and apply to either view; filters reset when the app reloads. Use soon includes today through seven days ahead; Past estimate includes earlier dates. Tapping a row opens item details and consumption/edit controls. The overview counts still describe the entire inventory, independently of active filters.
