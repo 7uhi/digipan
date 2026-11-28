@@ -1,17 +1,13 @@
-import Link from 'next/link';
-import { Leaf } from 'lucide-react';
 import { AccountButton } from '@/components/account/account-button';
+import { BrandMark } from '@/components/brand-mark';
 
 export function SiteHeader() {
   return (
     <header className="site-header">
-      <Link className="brand" href="/" aria-label="DigiPan home">
-        <span className="brand-icon">
-          <Leaf size={24} />
-        </span>
-        DigiPan<span className="brand-dot">.</span>
-      </Link>
-      <span className="header-note">A little less food waste.</span>
+      <h1 className="brand">
+        <BrandMark size={36} />
+        DigiPan
+      </h1>
       <AccountButton />
     </header>
   );

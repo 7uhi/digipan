@@ -1,8 +1,9 @@
 import { Check, Minus, Pencil, Trash2 } from 'lucide-react';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { formatDate, formatQuantity, type Item } from '@/lib/pantry';
-import type { ItemActions } from './pantry-cards';
-import { FreshnessNote } from './shared';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { formatQuantity, type Item } from '@/lib/pantry';
+import { freshnessHeadline, freshnessLeft, shortDate } from '@/lib/pantry-display';
+import { FoodIcon } from './food-icon';
+import { itemStatus, type ItemActions } from './shared';
 
 type Props = ItemActions & {
   item: Item | undefined;
@@ -15,61 +16,74 @@ type Props = ItemActions & {
 
 export function ItemDetailsSheet({ item, date, disabled, onClose, returnFocusTo, onEdit, onUseOne, onFinish, onDiscard }: Props) {
   return (
-    <Sheet open={!!item} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        className="grocery-sheet"
-        onCloseAutoFocus={(event) => {
-          const target = returnFocusTo();
-          if (target?.isConnected) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
-      >
-        {item && (
-          <>
-            <SheetHeader>
-              <p className="eyebrow">IN YOUR PANTRY</p>
-              <SheetTitle className="sheet-title detail-title">{item.name}</SheetTitle>
-              <SheetDescription>
-                {formatQuantity(item.quantity, item.unit)} · {item.location}
-              </SheetDescription>
-            </SheetHeader>
-            <div className="item-details">
-              <FreshnessNote target={item.target} date={date} iconSize={17} />
-              <dl className="detail-dates">
-                <div>
-                  <dt>Purchased</dt>
-                  <dd>{formatDate(item.purchased)}</dd>
-                </div>
-                <div>
-                  <dt>Estimated date</dt>
-                  <dd>{formatDate(item.target)}</dd>
-                </div>
-              </dl>
-              <button className="primary" disabled={disabled} onClick={() => onEdit(item)}>
-                <Pencil size={18} />
-                Edit item
-              </button>
-              <div className="detail-actions">
-                <button disabled={disabled} onClick={() => onUseOne(item)}>
-                  <Minus size={18} />
-                  Used one
-                </button>
-                <button disabled={disabled} onClick={() => onFinish(item)}>
-                  <Check size={18} />
-                  Finished
-                </button>
-                <button disabled={disabled} onClick={() => onDiscard(item)}>
-                  <Trash2 size={18} />
-                  Threw away
-                </button>
-              </div>
-              <p className="help-text">Freshness dates are estimates, not a guarantee of food safety.</p>
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+    <BottomSheet
+      open={!!item}
+      onOpenChange={(open) => !open && onClose()}
+      title={item?.name ?? 'Item'}
+      onOpenAutoFocus={(event) => event.preventDefault()}
+      onCloseAutoFocus={(event) => {
+        const target = returnFocusTo();
+        if (target?.isConnected) {
+          event.preventDefault();
+          target.focus();
+        }
+      }}
+    >
+      {item && <ItemDetails item={item} date={date} disabled={disabled} actions={{ onEdit, onUseOne, onFinish, onDiscard }} />}
+    </BottomSheet>
+  );
+}
+
+function ItemDetails({ item, date, disabled, actions }: { item: Item; date: string; disabled: boolean; actions: ItemActions }) {
+  const { days, tone } = itemStatus(item.target, date);
+  const left = freshnessLeft(item, date);
+  return (
+    <div className="item-sheet">
+      <div className="sheet-heading">
+        <FoodIcon name={item.name} location={item.location} size="lg" />
+        <span>
+          <h2>{item.name}</h2>
+          <p>
+            {formatQuantity(item.quantity, item.unit)} · {item.location}
+          </p>
+        </span>
+        <button className="round-button" disabled={disabled} onClick={() => actions.onEdit(item)} aria-label={`Edit ${item.name}`}>
+          <Pencil size={19} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className={`freshness-card ${tone}`}>
+        <p className="freshness-headline">{freshnessHeadline(days)}</p>
+        <div
+          className="freshness-bar"
+          role="progressbar"
+          aria-label="Time left"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(left * 100)}
+        >
+          <span style={{ width: `${Math.max(left * 100, left > 0 ? 6 : 0)}%` }} />
+        </div>
+        <div className="freshness-dates">
+          <span>Bought {shortDate(item.purchased, date)}</span>
+          <span>Until {shortDate(item.target, date)}</span>
+        </div>
+      </div>
+
+      <div className="tile-row">
+        <button className="action-tile" disabled={disabled} onClick={() => actions.onUseOne(item)}>
+          <Minus size={24} strokeWidth={2.2} aria-hidden="true" />
+          Used one
+        </button>
+        <button className="action-tile finish" disabled={disabled} onClick={() => actions.onFinish(item)}>
+          <Check size={24} strokeWidth={2.4} aria-hidden="true" />
+          Finished
+        </button>
+        <button className="action-tile toss" disabled={disabled} onClick={() => actions.onDiscard(item)}>
+          <Trash2 size={24} strokeWidth={2} aria-hidden="true" />
+          Toss
+        </button>
+      </div>
+    </div>
   );
 }
