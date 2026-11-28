@@ -4,7 +4,6 @@ import { useRef, useState } from 'react';
 import { Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Toaster } from '@/components/ui/sonner';
 import { usePantry, usePantryView } from '@/hooks/use-pantry';
 import { useToday } from '@/hooks/use-today';
 import { filterPantry, type FreshnessFilter, type Item, type Location } from '@/lib/pantry';
@@ -189,7 +188,6 @@ export function PantryApp() {
         disabled={blocked}
         onSave={saveItem}
       />
-      <Toaster position="top-center" />
     </>
   );
 }

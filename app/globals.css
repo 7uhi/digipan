@@ -669,38 +669,6 @@ svg {
   line-height: 1.6;
   margin-bottom: 20px;
 }
-.undo-bar {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 45;
-  background: #193f32;
-  color: white;
-  border: 1px solid #50745c;
-  box-shadow: 0 5px 25px #122d2420;
-  padding: 8px 12px 8px 20px;
-  border-radius: 14px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  max-width: calc(100% - 24px);
-  font-size: 14px;
-}
-.undo-bar span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.undo-bar button {
-  color: #d9f5aa;
-  font-weight: 600;
-  min-height: 44px;
-  padding: 8px;
-}
-.undo-bar button:last-child {
-  font-size: 24px;
-}
 @media (max-width: 700px) {
   .site-header {
     height: 74px;
@@ -811,10 +779,7 @@ svg {
     padding-left: 22px;
     padding-right: 22px;
   }
-  .undo-bar {
-    bottom: 18px;
   }
-}
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,
@@ -1132,4 +1097,33 @@ svg {
   .summary-copy strong {
     font-size: 26px;
   }
+}
+
+/* Connection status in the header. */
+.personal-label.offline {
+  color: #637069;
+}
+.personal-label.offline > span {
+  background: #a3aea7;
+}
+
+/* iPhone home-screen app: keep content clear of the notch, rounded corners, and home bar. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.workspace {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+@media (max-width: 700px) {
+  .workspace {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+}
+.grocery-form,
+.item-details {
+  padding-bottom: calc(30px + env(safe-area-inset-bottom));
+}
+.save-button {
+  bottom: env(safe-area-inset-bottom);
 }
