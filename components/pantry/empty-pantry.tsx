@@ -1,81 +1,50 @@
-import Image from 'next/image';
-import { ArrowUpRight, Plus } from 'lucide-react';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import groceries from '@/public/groceries.jpg';
+import { Carrot, Egg, Lock, Milk, Plus } from 'lucide-react';
 
-export function EmptyPantry({ onAdd }: { onAdd: () => void }) {
+export function EmptyPantry({ onAdd, disabled }: { onAdd: () => void; disabled: boolean }) {
   return (
-    <div className="empty-layout">
-      <Empty className="empty-pantry">
-        <EmptyHeader>
-          <span className="empty-number">01 / STOCK YOUR SHELVES</span>
-          <EmptyTitle className="empty-title">
-            Your next good meal
-            <br />
-            starts here.
-          </EmptyTitle>
-          <EmptyDescription className="empty-copy">
-            Just got back from the grocery store? Add your first few items. We’ll help you remember what to use next.
-          </EmptyDescription>
-        </EmptyHeader>
-        <button className="primary" onClick={onAdd}>
-          <Plus size={20} />
-          Add your first groceries
-        </button>
-        <span className="small-note">A few ingredients. A good place to start.</span>
-      </Empty>
-      <div className="food-photo">
-        <Image
-          src={groceries}
-          alt="Fresh vegetables ready for your next meal"
-          fill
-          sizes="(max-width: 700px) 100vw, 520px"
-          placeholder="blur"
-        />
-        <div className="photo-caption">
-          <span>
-            LESS FORGOTTEN.
-            <br />
-            MORE ENJOYED.
-          </span>
-          <ArrowUpRight size={28} />
-        </div>
-        <a
-          className="photo-credit"
-          href="https://unsplash.com/photos/green-chili-and-red-chili-peppers-mvu1-Gzg1tg"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Photo: Markus Spiske / Unsplash
-        </a>
+    <div className="empty-state">
+      <div className="empty-blobs" aria-hidden="true">
+        <span style={{ background: '#FFF1C9' }}>
+          <Egg size={30} strokeWidth={1.8} />
+        </span>
+        <span style={{ background: '#DFF2DC' }}>
+          <Carrot size={34} strokeWidth={1.8} />
+        </span>
+        <span style={{ background: '#DDECFB' }}>
+          <Milk size={30} strokeWidth={1.8} />
+        </span>
       </div>
+      <h2>Your pantry is empty</h2>
+      <p>Add what you bought and we’ll tell you what to use first.</p>
+      <button className="primary-button" onClick={onAdd} disabled={disabled}>
+        <Plus size={20} strokeWidth={2.8} aria-hidden="true" />
+        Add groceries
+      </button>
     </div>
   );
 }
 
 export function ProtectedPantry() {
   return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>Your pantry is protected</EmptyTitle>
-        <EmptyDescription>
-          We won’t replace saved items we can’t read. Resolve the storage message above and reopen DigiPan.
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <div className="empty-state">
+      <div className="empty-blobs single" aria-hidden="true">
+        <span style={{ background: '#FFE3D8' }}>
+          <Lock size={30} strokeWidth={1.8} />
+        </span>
+      </div>
+      <h2>Your pantry is protected</h2>
+      <p>We won’t replace saved items we can’t read. Resolve the message above and reopen DigiPan.</p>
+    </div>
   );
 }
 
-export function NoMatches({ onClear }: { onClear: () => void }) {
+export function NoMatches({ place, onClear }: { place: string; onClear: () => void }) {
   return (
-    <Empty className="filtered-empty">
-      <EmptyHeader>
-        <EmptyTitle>No matching groceries</EmptyTitle>
-        <EmptyDescription>Try another storage location or freshness range.</EmptyDescription>
-      </EmptyHeader>
-      <button className="primary" onClick={onClear}>
-        Clear filters
+    <div className="empty-state compact">
+      <h2>Nothing in the {place.toLowerCase()}</h2>
+      <button className="secondary-button" onClick={onClear}>
+        Show all
       </button>
-    </Empty>
+    </div>
   );
 }

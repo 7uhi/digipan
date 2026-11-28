@@ -1,49 +1,40 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { Skeleton } from '@/components/ui/skeleton';
-import { usePantry, usePantryView } from '@/hooks/use-pantry';
-import { useSyncStatus } from '@/hooks/use-sync';
+import { usePantry } from '@/hooks/use-pantry';
 import { useToday } from '@/hooks/use-today';
-import { filterPantry, type FreshnessFilter, type Item, type Location } from '@/lib/pantry';
+import { filterPantry, type Item, type Location } from '@/lib/pantry';
+import { groupPantry } from '@/lib/pantry-display';
 import { EmptyPantry, NoMatches, ProtectedPantry } from './empty-pantry';
 import { ItemDetailsSheet } from './item-details-sheet';
 import { ItemFormSheet } from './item-form-sheet';
-import { PantryCards, type ItemActions } from './pantry-cards';
-import { PantryList } from './pantry-list';
-import { PantryToolbar } from './pantry-toolbar';
-import { SummaryCounts } from './summary-counts';
+import { PantrySection, UseTodayCard } from './pantry-rows';
+import { LOCATIONS, type ItemActions } from './shared';
 
 export function PantryApp() {
   const pantry = usePantry();
   const { loaded, blocked, items } = pantry;
   const date = useToday();
-  const sync = useSyncStatus();
-  const [view, setView] = usePantryView();
   const [locationFilter, setLocationFilter] = useState<Location | 'all'>('all');
-  const [freshnessFilter, setFreshnessFilter] = useState<FreshnessFilter>('all');
   const [form, setForm] = useState<{ open: boolean; item: Item | null }>({ open: false, item: null });
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // The list row that opened the details sheet, so focus can return to it.
+  // The row that opened the details sheet, so focus can return to it.
   const detailOrigin = useRef<HTMLElement | null>(null);
 
   const selected = items.find((item) => item.id === selectedId);
-  const visible = filterPantry(items, locationFilter, freshnessFilter, date);
-  const filtered = locationFilter !== 'all' || freshnessFilter !== 'all';
-
-  function clearFilters() {
-    setLocationFilter('all');
-    setFreshnessFilter('all');
-  }
-
-  function changeView(next: typeof view) {
-    if (!setView(next)) toast.warning('View changed, but this device could not remember your preference.');
-  }
+  const visible = filterPantry(items, locationFilter, 'all', date);
+  const groups = groupPantry(visible, date);
+  const showList = loaded && !blocked && items.length > 0;
 
   function openForm(item: Item | null = null) {
     setForm({ open: true, item });
+  }
+
+  function openItem(item: Item, origin: HTMLElement) {
+    detailOrigin.current = origin;
+    setSelectedId(item.id);
   }
 
   function saveItem(item: Item, replacingId: string | null) {
@@ -53,13 +44,13 @@ export function PantryApp() {
     if (!unitRemembered) toast.warning('Your item was saved, but its unit preference could not be remembered on this device.');
   }
 
-  function removeItem(item: Item, reason: 'finished' | 'removed') {
+  function removeItem(item: Item, reason: 'finished' | 'tossed') {
     if (!pantry.remove(item)) return;
     if (selectedId === item.id) setSelectedId(null);
     announceRemoval(item, reason);
   }
 
-  function announceRemoval(item: Item, reason: 'finished' | 'removed') {
+  function announceRemoval(item: Item, reason: 'finished' | 'tossed') {
     toast.success(`${item.name} ${reason}`, {
       duration: 8000,
       action: { label: 'Undo', onClick: () => pantry.restore(item) },
@@ -79,101 +70,74 @@ export function PantryApp() {
         if (selectedId === item.id) setSelectedId(null);
         announceRemoval(item, 'finished');
       } else if (result === 'updated') {
-        toast.success(`Updated ${item.name}`);
+        toast.success(`Used one ${item.name}`);
       }
     },
     onFinish: (item) => removeItem(item, 'finished'),
-    onDiscard: (item) => removeItem(item, 'removed'),
+    onDiscard: (item) => removeItem(item, 'tossed'),
   };
 
   return (
     <>
       <main className="workspace">
-        <div className="page-heading">
-          <div>
-            <p className="eyebrow">YOUR EVERYDAY KITCHEN</p>
-            <h1>
-              My pantry<span>.</span>
-            </h1>
-            <p className="intro">Know what you have. Use what you love.</p>
-          </div>
-          <button className="primary add-button" onClick={() => openForm()} disabled={!loaded || blocked}>
-            <Plus size={21} />
-            Add groceries
-          </button>
-        </div>
-
         {pantry.error && (
           <div role="alert" className="error-banner">
             {pantry.error}
           </div>
         )}
 
-        <SummaryCounts
-          items={items}
-          date={date}
-          loaded={loaded}
-          activeFilter={locationFilter === 'all' ? freshnessFilter : null}
-          onSelect={(filter) => {
-            // Reset storage so the results match the count that was tapped.
-            setLocationFilter('all');
-            setFreshnessFilter(filter);
-          }}
-        />
-
         {!loaded ? (
-          <div className="card-grid" aria-label="Loading pantry">
-            <Skeleton className="h-48" />
-            <Skeleton className="h-48" />
+          <div className="loading-rows" aria-label="Loading pantry" role="status">
+            <span />
+            <span />
+            <span />
           </div>
         ) : blocked ? (
           <ProtectedPantry />
         ) : !items.length ? (
-          <EmptyPantry onAdd={() => openForm()} />
+          <EmptyPantry onAdd={() => openForm()} disabled={blocked} />
         ) : (
           <>
-            <PantryToolbar
-              location={locationFilter}
-              freshness={freshnessFilter}
-              view={view}
-              onLocationChange={setLocationFilter}
-              onFreshnessChange={setFreshnessFilter}
-              onViewChange={changeView}
-            />
-            <div className="results-heading">
-              <p role="status">
-                {filtered ? `${visible.length} of ${items.length}` : items.length} {items.length === 1 ? 'item' : 'items'} ·
-                Soonest date first
-              </p>
-              {filtered && <button onClick={clearFilters}>Clear filters</button>}
+            <div className="location-chips" role="group" aria-label="Show items in">
+              {(['all', ...LOCATIONS] as const).map((place) => (
+                <button
+                  key={place}
+                  className="chip"
+                  aria-pressed={locationFilter === place}
+                  onClick={() => setLocationFilter(place)}
+                >
+                  {place === 'all' ? 'All' : place}
+                </button>
+              ))}
             </div>
-            {!visible.length ? (
-              <NoMatches onClear={clearFilters} />
-            ) : view === 'cards' ? (
-              <PantryCards items={visible} date={date} disabled={blocked} {...actions} />
+
+            {!visible.length && locationFilter !== 'all' ? (
+              <NoMatches place={locationFilter} onClear={() => setLocationFilter('all')} />
             ) : (
-              <PantryList
-                items={visible}
-                date={date}
-                onOpen={(item, origin) => {
-                  detailOrigin.current = origin;
-                  setSelectedId(item.id);
-                }}
-              />
+              <>
+                {groups.hero && (
+                  <UseTodayCard
+                    item={groups.hero}
+                    date={date}
+                    disabled={blocked}
+                    onOpen={openItem}
+                    onUseOne={actions.onUseOne}
+                    onDiscard={actions.onDiscard}
+                  />
+                )}
+                <PantrySection title="This week" items={groups.thisWeek} date={date} count onOpen={openItem} />
+                <PantrySection title="Later" items={groups.later} date={date} onOpen={openItem} />
+              </>
             )}
           </>
         )}
-
-        <footer className="pantry-footer">
-          <p>
-            <ShieldCheck size={17} />
-            {sync.email
-              ? `Backed up to ${sync.email} and saved on this device.`
-              : 'Saved on this device. Clearing browser data removes your pantry.'}
-          </p>
-          <p>Freshness dates are estimates, not a guarantee of food safety.</p>
-        </footer>
       </main>
+
+      {showList && (
+        <button className="add-fab" onClick={() => openForm()} aria-label="Add groceries">
+          <Plus size={28} strokeWidth={2.6} aria-hidden="true" />
+        </button>
+      )}
 
       <ItemDetailsSheet
         item={selected}

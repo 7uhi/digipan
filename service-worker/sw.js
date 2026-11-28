@@ -18,7 +18,7 @@
 const CACHE = `digipan-${VERSION}`;
 const PAGE = '/';
 const NETWORK_TIMEOUT_MS = 3000;
-const SHELL_FILES = ['/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+const SHELL_FILES = ['/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png'];
 const STATIC_ASSET = /\/_next\/static\/[^"'\s\\)]+/g;
 
 self.addEventListener('install', (event) => {

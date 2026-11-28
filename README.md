@@ -16,8 +16,9 @@ CI runs the same checks plus a build on every push to `main` and on pull request
 ## Project layout
 
 - `app/` — Next.js App Router entry (`page.tsx`, `layout.tsx`, global styles)
-- `components/pantry/` — the pantry UI: list, cards, details and add/edit sheets, filters
-- `components/ui/` — the few shadcn/ui primitives the app uses
+- `components/pantry/` — the pantry UI: home groups, item and add/edit bottom sheets, location chips
+- `components/ui/` — the bottom sheet, plus the shadcn/ui Select and toasts
+- `lib/pantry-display.ts` — freshness labels and home grouping; `lib/food-icons.ts` — food icon per item name (both unit tested)
 - `hooks/use-pantry.ts` — React access to the pantry (items, save/remove/undo)
 - `lib/pantry.ts` — pure pantry logic: validation, dates, freshness, filters (unit tested)
 - `lib/pantry-store.ts` — browser storage layer; records changed items for sync
@@ -58,7 +59,7 @@ Each purchase is a separate record. Calendar-day countdowns use the device's loc
 
 The app installs to the home screen and works offline after the first visit. A service worker (`service-worker/sw.js`, served at `/sw.js` by `app/sw.js/route.ts`) caches the page and its assets. Page loads try the network first and fall back to the cached copy when offline or after 3 seconds on a slow connection. Each deploy gets a new worker version; when one is ready, the app offers a Refresh instead of switching code mid-use, and checks for updates whenever it returns to the foreground. The header shows "Offline" when the device has no connection; changes still save on the device. The service worker only registers in production builds, so test it with `npm run build && npm start`.
 
-iPhone launch screens live in `public/splash/`. After changing the app icon, regenerate them with `node scripts/generate-splash-screens.mjs`.
+The app icon ("Fresh timer") is defined in `scripts/generate-splash-screens.mjs`, which writes `public/favicon.svg`, the PNG icons (including a maskable one), and the iPhone launch screens in `public/splash/`. After changing the icon, run `node scripts/generate-splash-screens.mjs`.
 
 No push notifications, recipes, receipt scanning, or automatic opened/frozen adjustments are included.
 
@@ -67,10 +68,11 @@ Shelf-life suggestions are editable starting points under the stated conditions,
 Sources:
 - https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts
 - https://yardandgarden.extension.iastate.edu/how-to/all-about-onions
-- Photograph by Markus Spiske: https://unsplash.com/photos/green-chili-and-red-chili-peppers-mvu1-Gzg1tg
 
 Optional WebMCP tools register only in supporting browsers: `list_pantry_items` and `add_pantry_item`. They share the pantry's validation and persistence flow. A supported browser context was unavailable for runtime contract verification; these tools remain unverified in-browser.
 
-Quantity units use a short dropdown with More units and a custom option. Successful saves remember the last unit per food on this device, matching names regardless of capitalization or extra spaces. Remembered units take priority over existing purchases and catalog defaults. Preferences live separately from pantry entries and survive removal of an item. Failed/cancelled item saves do not change preferences.
+Quantity uses a stepper (typing a fractional amount also works). Units use a short dropdown with More units and a custom option. Successful saves remember the last unit per food on this device, matching names regardless of capitalization or extra spaces. Remembered units take priority over existing purchases and catalog defaults. Preferences live separately from pantry entries and survive removal of an item. Failed/cancelled item saves do not change preferences.
 
-The pantry opens as a compact list by default. List/Cards choice is saved separately on this device. Storage and freshness filters combine and apply to either view; filters reset when the app reloads. Use soon includes today through seven days ahead; Past estimate includes earlier dates. Tapping a row opens item details and consumption/edit controls. The overview shows In pantry (all purchase entries), Use soon (today through seven days ahead), and Past estimate (before today). Counts describe the entire inventory. Selecting a count resets the storage filter to all locations and applies that freshness group, so the results match the displayed count. Storage and freshness dropdowns can then narrow results together.
+The home screen shows location chips (All, Fridge, Freezer, Pantry; reset on reload), then a "use today" card for the single most urgent item due today or earlier, with Used it (uses one) and Toss. Below it, This week lists everything else due within seven days, including other past-date items, and Later lists the rest, soonest first. Each row shows a food icon picked from the item's name and a freshness pill. Tapping a row opens the item sheet with Used one, Finished, Toss, and Edit.
+
+When adding an item, Good for offers 3 days, 1 week, 2 weeks, 1 month, and Other (a custom number of days or an exact package date). For catalog foods kept in the fridge, the suggested span is marked and preselected; the info button shows its storage condition and source. Tapping the purchase date ("Bought today") opens a date picker; future dates are rejected.

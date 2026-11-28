@@ -17,8 +17,7 @@ export function UnitPicker({ value, onChange }: { value: string; onChange: (unit
   const visibleUnits = expanded ? allUnits : [...commonUnits, ...(moreUnits.includes(value) ? [value] : [])];
 
   return (
-    <div className="field">
-      <label id="unit-label">Unit</label>
+    <>
       <Select
         open={open}
         onOpenChange={(next) => {
@@ -39,10 +38,10 @@ export function UnitPicker({ value, onChange }: { value: string; onChange: (unit
           onChange(unit === '__custom' ? '' : unit);
         }}
       >
-        <SelectTrigger aria-labelledby="unit-label">
+        <SelectTrigger className="unit-trigger" aria-label="Unit">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="unit-menu" position="popper" sideOffset={6}>
           {visibleUnits.map((unit) => (
             <SelectItem key={unit} value={unit}>
               {unit}
@@ -53,8 +52,8 @@ export function UnitPicker({ value, onChange }: { value: string; onChange: (unit
         </SelectContent>
       </Select>
       {custom && (
-        <label>
-          Custom unit
+        <label className="text-field custom-unit">
+          <span>Custom unit</span>
           <input
             required
             maxLength={30}
@@ -65,6 +64,6 @@ export function UnitPicker({ value, onChange }: { value: string; onChange: (unit
           />
         </label>
       )}
-    </div>
+    </>
   );
 }

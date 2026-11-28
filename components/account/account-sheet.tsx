@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Cloud, Mail, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { sendSignInCode, signOut, syncNow, verifySignInCode, type SyncStatus } from '@/lib/sync';
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; status: SyncStatus; online: boolean };
@@ -11,15 +11,27 @@ type Props = { open: boolean; onOpenChange: (open: boolean) => void; status: Syn
 export function AccountSheet({ open, onOpenChange, status, online }: Props) {
   const signedIn = status.email !== null;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="grocery-sheet">
-        {signedIn ? (
-          <SignedIn status={status} online={online} onDone={() => onOpenChange(false)} />
-        ) : (
-          <SignIn online={online} />
-        )}
-      </SheetContent>
-    </Sheet>
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={signedIn ? 'Your account' : 'Sync your pantry'}>
+      {signedIn ? (
+        <SignedIn status={status} online={online} onDone={() => onOpenChange(false)} />
+      ) : (
+        <SignIn online={online} />
+      )}
+    </BottomSheet>
+  );
+}
+
+function SheetHeading({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="sheet-heading">
+      <span className="account-blob" aria-hidden="true">
+        <Cloud size={28} strokeWidth={1.8} />
+      </span>
+      <span>
+        <h2>{title}</h2>
+        <p>{children}</p>
+      </span>
+    </div>
   );
 }
 
@@ -60,88 +72,79 @@ function SignIn({ online }: { online: boolean }) {
     });
   }
 
-  return (
-    <>
-      <SheetHeader>
-        <p className="eyebrow">BACK UP YOUR PANTRY</p>
-        <SheetTitle className="sheet-title">{sentTo ? 'Check your email' : 'Sync your pantry'}</SheetTitle>
-        <SheetDescription>
-          {sentTo
-            ? `We sent a sign-in code to ${sentTo}. It can take a minute to arrive.`
-            : 'Sign in with your email to back up your pantry and use it on your other devices. We’ll email you a code, so there’s no password.'}
-        </SheetDescription>
-      </SheetHeader>
-      {sentTo ? (
-        <form className="grocery-form" onSubmit={confirmCode}>
-          <label>
-            Sign-in code
-            <input
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6,10}"
-              maxLength={10}
-              placeholder="123456"
-              className="code-input"
-              autoFocus
-            />
-          </label>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
-          <button type="submit" className="primary" disabled={busy || !online || code.length < 6}>
-            {busy ? 'Checking…' : 'Sign in'}
-          </button>
-          <div className="account-links">
-            <button type="button" onClick={() => requestCode()} disabled={busy || !online}>
-              Send a new code
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSentTo(null);
-                setError('');
-              }}
-            >
-              <ArrowLeft size={15} />
-              Use a different email
-            </button>
-          </div>
-        </form>
-      ) : (
-        <form className="grocery-form" onSubmit={requestCode}>
-          <label>
-            Email
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              inputMode="email"
-              placeholder="you@example.com"
-            />
-          </label>
-          {!online && <p className="help-text">Connect to the internet to sign in. Your pantry still works offline.</p>}
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
-          <button type="submit" className="primary" disabled={busy || !online}>
-            <Mail size={18} />
-            {busy ? 'Sending…' : 'Email me a code'}
-          </button>
-          <p className="help-text">
-            Items already on this device are added to your account when you sign in.
+  if (sentTo) {
+    return (
+      <form className="sheet-form" onSubmit={confirmCode}>
+        <SheetHeading title="Check your email">We sent a code to {sentTo}. It can take a minute.</SheetHeading>
+        <label className="text-field">
+          <span>Sign-in code</span>
+          <input
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6,10}"
+            maxLength={10}
+            placeholder="123456"
+            className="code-input"
+            autoFocus
+          />
+        </label>
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
           </p>
-        </form>
+        )}
+        <button type="submit" className="primary-button" disabled={busy || !online || code.length < 6}>
+          {busy ? 'Checking…' : 'Sign in'}
+        </button>
+        <div className="link-row">
+          <button type="button" onClick={() => requestCode()} disabled={busy || !online}>
+            Send a new code
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSentTo(null);
+              setError('');
+            }}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Different email
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form className="sheet-form" onSubmit={requestCode}>
+      <SheetHeading title="Sync your pantry">Back it up and use it on your other devices. No password.</SheetHeading>
+      <label className="text-field">
+        <span>Email</span>
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          inputMode="email"
+          placeholder="you@example.com"
+        />
+      </label>
+      {!online && <p className="help-text">Connect to the internet to sign in. Your pantry still works offline.</p>}
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
       )}
-    </>
+      <button type="submit" className="primary-button" disabled={busy || !online}>
+        <Mail size={20} aria-hidden="true" />
+        {busy ? 'Sending…' : 'Email me a code'}
+      </button>
+      <p className="help-text">Items already on this device are added to your account.</p>
+    </form>
   );
 }
 
@@ -172,53 +175,49 @@ function SignedIn({ status, online, onDone }: { status: SyncStatus; online: bool
   }
 
   return (
-    <>
-      <SheetHeader>
-        <p className="eyebrow">YOUR ACCOUNT</p>
-        <SheetTitle className="sheet-title">Sync is on</SheetTitle>
-        <SheetDescription>{status.email}</SheetDescription>
-      </SheetHeader>
-      <div className="item-details">
-        <div className={`sync-panel ${status.phase}`}>
-          <Cloud size={18} />
-          <div>
-            <p>{status.phase === 'error' ? status.error : PHASE_TEXT[status.phase]}</p>
-            {status.lastSyncedAt && <p className="sync-time">Last synced {formatSyncTime(status.lastSyncedAt)}</p>}
-          </div>
+    <div className="sheet-form">
+      <SheetHeading title="Sync is on">{status.email}</SheetHeading>
+      <div className={`sync-panel ${status.phase}`} role="status">
+        <span className={`status-dot ${status.phase}`} aria-hidden="true" />
+        <div>
+          <p>{status.phase === 'error' ? status.error : PHASE_TEXT[status.phase]}</p>
+          {status.lastSyncedAt && <p className="sync-time">Last synced {formatSyncTime(status.lastSyncedAt)}</p>}
         </div>
-        <button
-          className="primary"
-          disabled={!online || status.phase === 'syncing'}
-          onClick={async () => {
-            if (await syncNow()) toast.success('Pantry synced');
-          }}
-        >
-          <RefreshCw size={18} />
-          Sync now
-        </button>
-        {unsynced === null ? (
-          <div className="detail-actions">
-            <button disabled={busy} onClick={() => leave(false)}>
-              Sign out
-            </button>
-            <p className="help-text">Signing out removes your pantry from this device. It stays in your account.</p>
-          </div>
-        ) : (
-          <div className="detail-actions">
-            <p role="alert" className="form-error">
-              {unsynced === 1 ? '1 change hasn’t' : `${unsynced} changes haven’t`} synced yet. Signing out now will lose{' '}
-              {unsynced === 1 ? 'it' : 'them'}. Try again when you’re online to keep {unsynced === 1 ? 'it' : 'them'}.
-            </p>
-            <button disabled={busy} onClick={() => leave(true)}>
+      </div>
+      <button
+        className="primary-button"
+        disabled={!online || status.phase === 'syncing'}
+        onClick={async () => {
+          if (await syncNow()) toast.success('Pantry synced');
+        }}
+      >
+        <RefreshCw size={20} aria-hidden="true" />
+        Sync now
+      </button>
+      {unsynced === null ? (
+        <>
+          <button className="secondary-button" disabled={busy} onClick={() => leave(false)}>
+            Sign out
+          </button>
+          <p className="help-text">Signing out removes your pantry from this device. It stays in your account.</p>
+        </>
+      ) : (
+        <>
+          <p role="alert" className="form-error">
+            {unsynced === 1 ? '1 change hasn’t' : `${unsynced} changes haven’t`} synced yet. Signing out now will lose{' '}
+            {unsynced === 1 ? 'it' : 'them'}. Try again when you’re online to keep {unsynced === 1 ? 'it' : 'them'}.
+          </p>
+          <div className="button-pair">
+            <button className="secondary-button danger" disabled={busy} onClick={() => leave(true)}>
               Sign out anyway
             </button>
-            <button disabled={busy} onClick={() => setUnsynced(null)}>
+            <button className="secondary-button" disabled={busy} onClick={() => setUnsynced(null)}>
               Stay signed in
             </button>
           </div>
-        )}
-      </div>
-    </>
+        </>
+      )}
+    </div>
   );
 }
 

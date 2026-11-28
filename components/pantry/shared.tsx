@@ -1,20 +1,24 @@
-import { Clock3, Package, Refrigerator, Snowflake } from 'lucide-react';
-import { freshness, remaining, type Location } from '@/lib/pantry';
+import { Package, Refrigerator, Snowflake } from 'lucide-react';
+import { remaining, type Item, type Location } from '@/lib/pantry';
+import { freshnessPill, toneOf } from '@/lib/pantry-display';
 
 export const LOCATIONS: Location[] = ['Fridge', 'Freezer', 'Pantry'];
 export const LOCATION_ICONS = { Fridge: Refrigerator, Freezer: Snowflake, Pantry: Package };
 
+export type ItemActions = {
+  onEdit: (item: Item) => void;
+  onUseOne: (item: Item) => void;
+  onFinish: (item: Item) => void;
+  onDiscard: (item: Item) => void;
+};
+
+/** Days until the estimate, with its tone and pill text. */
 export function itemStatus(target: string, date: string) {
-  return freshness(remaining(target, date));
+  const days = remaining(target, date);
+  return { days, tone: toneOf(days), pill: freshnessPill(days) };
 }
 
-export function FreshnessNote({ target, date, iconSize = 15 }: { target: string; date: string; iconSize?: number }) {
-  const status = itemStatus(target, date);
-  return (
-    <div className={`freshness ${status.tone}`}>
-      <Clock3 size={iconSize} />
-      <span>{status.label}</span>
-      <strong>{status.detail}</strong>
-    </div>
-  );
+export function FreshnessPill({ target, date }: { target: string; date: string }) {
+  const { pill, tone } = itemStatus(target, date);
+  return <span className={`pill ${tone}`}>{pill}</span>;
 }
