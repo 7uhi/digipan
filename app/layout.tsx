@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'DigiPan', statusBarStyle: 'default', startupImage: splashScreens },
+  // Next.js writes `capable` as the generic mobile-web-app-capable tag, but iOS only
+  // shows the launch screens (startupImage) when it sees the Apple-specific one.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 };
 
 export const viewport: Viewport = {
