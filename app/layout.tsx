@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { ServiceWorkerRegistration } from '@/components/pwa/service-worker-registration';
 import { Toaster } from '@/components/ui/sonner';
+import { SyncEngine } from '@/hooks/use-sync';
 import splashScreens from '@/lib/splash-screens.json';
 import './globals.css';
 
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <Toaster position="top-center" />
         <ServiceWorkerRegistration />
+        <SyncEngine />
       </body>
     </html>
   );

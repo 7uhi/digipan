@@ -5,6 +5,7 @@ import { Plus, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePantry, usePantryView } from '@/hooks/use-pantry';
+import { useSyncStatus } from '@/hooks/use-sync';
 import { useToday } from '@/hooks/use-today';
 import { filterPantry, type FreshnessFilter, type Item, type Location } from '@/lib/pantry';
 import { EmptyPantry, NoMatches, ProtectedPantry } from './empty-pantry';
@@ -19,6 +20,7 @@ export function PantryApp() {
   const pantry = usePantry();
   const { loaded, blocked, items } = pantry;
   const date = useToday();
+  const sync = useSyncStatus();
   const [view, setView] = usePantryView();
   const [locationFilter, setLocationFilter] = useState<Location | 'all'>('all');
   const [freshnessFilter, setFreshnessFilter] = useState<FreshnessFilter>('all');
@@ -165,7 +167,9 @@ export function PantryApp() {
         <footer className="pantry-footer">
           <p>
             <ShieldCheck size={17} />
-            Saved on this device. Clearing browser data removes your pantry.
+            {sync.email
+              ? `Backed up to ${sync.email} and saved on this device.`
+              : 'Saved on this device. Clearing browser data removes your pantry.'}
           </p>
           <p>Freshness dates are estimates, not a guarantee of food safety.</p>
         </footer>
