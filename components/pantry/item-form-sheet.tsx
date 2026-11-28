@@ -96,7 +96,7 @@ export function ItemFormSheet({ open, onOpenChange, item, ...formProps }: Props)
       title={item ? `Edit ${item.name}` : 'Add groceries'}
       className="form-sheet"
       // When editing, don't raise the keyboard straight away.
-      onOpenAutoFocus={item ? (event) => event.preventDefault() : undefined}
+      focusSheet={item !== null}
     >
       {/* Sheet content unmounts when closed, so the draft resets on every open. */}
       <ItemForm item={item} {...formProps} />
@@ -131,7 +131,8 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
       ...d,
       name,
       ...(foodKey(d.name) !== foodKey(name) ? { unit: suggestedUnit(name, preferences, items) } : {}),
-      ...(match && d.location === 'Fridge' && d.mode === 'duration'
+      // When editing, the saved date stays until Good for is changed on purpose.
+      ...(!editing && match && d.location === 'Fridge' && d.mode === 'duration'
         ? { days: String(match.days), suggested: true, other: false }
         : d.suggested
           ? { days: '', suggested: false }

@@ -20,7 +20,7 @@ export function ItemDetailsSheet({ item, date, disabled, onClose, returnFocusTo,
       open={!!item}
       onOpenChange={(open) => !open && onClose()}
       title={item?.name ?? 'Item'}
-      onOpenAutoFocus={(event) => event.preventDefault()}
+      focusSheet
       onCloseAutoFocus={(event) => {
         const target = returnFocusTo();
         if (target?.isConnected) {

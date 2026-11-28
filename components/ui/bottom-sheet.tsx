@@ -11,12 +11,17 @@ type Props = Omit<React.ComponentProps<typeof Dialog.Content>, 'title'> & {
   /** Read by screen readers; visible headings are part of each sheet's own layout. */
   title: string;
   description?: string;
+  /**
+   * Moves focus to the sheet itself rather than its first field, so opening it
+   * doesn't raise the phone keyboard. Focus still moves into the dialog.
+   */
+  focusSheet?: boolean;
 };
 
 const DISMISS_DISTANCE = 90;
 
 /** A modal sheet that rises from the bottom, with a grabber that can be dragged down to close. */
-export function BottomSheet({ open, onOpenChange, title, description, className, children, ...props }: Props) {
+export function BottomSheet({ open, onOpenChange, title, description, focusSheet, className, children, onOpenAutoFocus, ...props }: Props) {
   const content = useRef<HTMLDivElement>(null);
   const drag = useRef<{ start: number; pointer: number } | null>(null);
 
@@ -43,6 +48,13 @@ export function BottomSheet({ open, onOpenChange, title, description, className,
           ref={content}
           className={cn('bottom-sheet', className)}
           {...(description ? {} : { 'aria-describedby': undefined })}
+          onOpenAutoFocus={(event) => {
+            onOpenAutoFocus?.(event);
+            if (focusSheet && !event.defaultPrevented) {
+              event.preventDefault();
+              content.current?.focus();
+            }
+          }}
           {...props}
         >
           <div
