@@ -49,7 +49,7 @@ export function decode(raw: string | null): Item[] {
   return data.items;
 }
 export function encode(items: Item[]) { items.forEach(validateItem); return JSON.stringify({version:1,items}); }
-export function useOne(items: Item[], id: string) {
+export function consumeOne(items: Item[], id: string) {
   return items.flatMap(i=>i.id !== id ? [i] : i.quantity <= 1 ? [] : [{...i,quantity: Math.round((i.quantity-1)*1000000)/1000000}]);
 }
 
@@ -109,4 +109,23 @@ export function filterPantry(items: Item[], location: Location | 'all', freshnes
     const days = remaining(item.target, date);
     return freshness === 'all' || (freshness === 'soon' && days >= 0 && days <= 7) || (freshness === 'past' && days < 0) || (freshness === 'later' && days > 7);
   }).sort((a,b) => a.target.localeCompare(b.target) || a.name.localeCompare(b.name));
+}
+
+// Singular forms for the built-in units. Custom units are shown exactly as typed.
+const SINGULAR_UNITS: Record<string, string> = {
+  items: 'item', packs: 'pack', bunches: 'bunch', bags: 'bag', boxes: 'box', bottles: 'bottle',
+  cans: 'can', jars: 'jar', pieces: 'piece', eggs: 'egg', grams: 'gram', kilograms: 'kilogram',
+  ounces: 'ounce', pounds: 'pound', milliliters: 'milliliter', liters: 'liter', cartons: 'carton',
+};
+export function formatQuantity(quantity: number, unit: string) {
+  const singular = quantity === 1 ? SINGULAR_UNITS[unit.toLowerCase()] : undefined;
+  return `${quantity} ${singular ?? unit}`;
+}
+export function formatDate(value: string) {
+  return new Date(value + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+/** Milliseconds until the next local midnight, so "today" can refresh exactly when the day changes. */
+export function msUntilNextDay(now = new Date()) {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return next.getTime() - now.getTime();
 }

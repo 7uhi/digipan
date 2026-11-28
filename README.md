@@ -4,11 +4,28 @@ A mobile-first personal pantry. Add purchases, edit quantities, and see grocerie
 
 ## Development
 
+Requires Node 22.13+.
+
 - `npm install`
-- `npm run dev`
-- `node --test tests/pantry.test.mjs` (Node 22.13+)
-- `npx tsc --noEmit`
-- `npm run build`
+- `npm run dev` — local dev server at http://localhost:3000
+- `npm run check` — lint, type-check, and unit tests
+- `npm run build` — production build
+
+CI runs the same checks plus a build on every push to `main` and on pull requests.
+
+## Project layout
+
+- `app/` — Next.js App Router entry (`page.tsx`, `layout.tsx`, global styles)
+- `components/pantry/` — the pantry UI: list, cards, details and add/edit sheets, filters
+- `components/ui/` — the few shadcn/ui primitives the app uses
+- `hooks/use-pantry.ts` — React access to the pantry (items, save/remove/undo)
+- `lib/pantry.ts` — pure pantry logic: validation, dates, freshness, filters (unit tested)
+- `lib/pantry-store.ts` — browser storage layer; the seam to replace when adding server sync
+- `lib/webmcp.ts` — optional browser agent tools
+
+## Deploying
+
+The app is a standard Next.js project. On Vercel, import the GitHub repository; the defaults (framework preset Next.js, `npm run build`) need no changes.
 
 ## Behavior
 

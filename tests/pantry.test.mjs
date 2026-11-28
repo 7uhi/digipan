@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {today,addDays,remaining,freshness,validDate,decode,encode,useOne,validateItem,saveSnapshot,STORAGE_KEY} from '../lib/pantry.ts';
+import {today,addDays,remaining,freshness,validDate,decode,encode,consumeOne,validateItem,saveSnapshot,STORAGE_KEY} from '../lib/pantry.ts';
 const egg={id:'eggs-1',name:'Eggs',quantity:2.5,unit:'eggs',location:'Fridge',purchased:'2026-09-01',target:'2026-09-22'};
 test('freshness thresholds and inclusive use-soon range',()=>{
  for(const [days,label] of [[8,'Estimated freshness'],[7,'Use within a week'],[4,'Use within a week'],[3,'Use within 3 days'],[1,'Use within 3 days'],[0,'Estimated date today'],[-1,'Past estimated date']]) assert.equal(freshness(days).label,label);
@@ -18,15 +18,15 @@ test('calendar arithmetic survives DST, leap dates, and year boundaries',()=>{
 test('separate purchases and fractional quantities survive save/reload',()=>{
  const second={...egg,id:'eggs-2',purchased:'2026-09-03',target:'2026-09-24'};
  assert.deepEqual(decode(encode([egg,second])),[egg,second]);
- const updated=useOne([egg,second],egg.id);
+ const updated=consumeOne([egg,second],egg.id);
  assert.equal(updated[0].quantity,1.5);
  assert.equal(updated[0].target,egg.target);
  assert.deepEqual(updated[1],second);
- assert.deepEqual(useOne([{...egg,quantity:.5}],egg.id),[]);
+ assert.deepEqual(consumeOne([{...egg,quantity:.5}],egg.id),[]);
 });
 test('editing quantity preserves manually chosen target dates',()=>{
  const edited={...egg,quantity:5,target:'2026-09-09'};
- assert.equal(decode(encode(useOne([edited],egg.id)))[0].target,'2026-09-09');
+ assert.equal(decode(encode(consumeOne([edited],egg.id)))[0].target,'2026-09-09');
 });
 test('invalid items and malformed snapshots are rejected',()=>{
  for(const change of [{name:''},{quantity:0},{quantity:-1},{quantity:NaN},{location:'Garage'},{target:'2026-08-01'},{purchased:'not-a-date'}]) assert.throws(()=>validateItem({...egg,...change}));
@@ -95,4 +95,19 @@ test('view preference defaults to list and restores only recognized values', asy
  for(const value of [null,'list','invalid']) assert.equal(readPantryView({getItem:()=>value}),'list');
  assert.equal(readPantryView({getItem:()=> 'cards'}),'cards');
  assert.equal(readPantryView({getItem:()=>{throw Error('Storage blocked');}}),'list');
+});
+
+test('quantities use singular units for exactly one built-in unit', async()=>{
+ const {formatQuantity}=await import('../lib/pantry.ts');
+ assert.equal(formatQuantity(1,'packs'),'1 pack');
+ assert.equal(formatQuantity(1,'bunches'),'1 bunch');
+ assert.equal(formatQuantity(2,'packs'),'2 packs');
+ assert.equal(formatQuantity(0.5,'liters'),'0.5 liters');
+ assert.equal(formatQuantity(1,'cartons'),'1 carton');
+ assert.equal(formatQuantity(1,'sleeves'),'1 sleeves');
+});
+test('next-day refresh lands on local midnight', async()=>{
+ const {msUntilNextDay}=await import('../lib/pantry.ts');
+ assert.equal(msUntilNextDay(new Date(2026,8,19,23,59,0)),60000);
+ assert.equal(msUntilNextDay(new Date(2026,8,19,0,0,0)),86400000);
 });
