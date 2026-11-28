@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Leaf } from 'lucide-react';
+import { ConnectionStatus } from '@/components/pwa/connection-status';
 
 export function SiteHeader() {
   return (
@@ -11,10 +12,7 @@ export function SiteHeader() {
         DigiPan<span className="brand-dot">.</span>
       </Link>
       <span className="header-note">A little less food waste.</span>
-      <span className="personal-label">
-        <span />
-        My kitchen
-      </span>
+      <ConnectionStatus />
     </header>
   );
 }

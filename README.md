@@ -22,6 +22,7 @@ CI runs the same checks plus a build on every push to `main` and on pull request
 - `lib/pantry.ts` — pure pantry logic: validation, dates, freshness, filters (unit tested)
 - `lib/pantry-store.ts` — browser storage layer; the seam to replace when adding server sync
 - `lib/webmcp.ts` — optional browser agent tools
+- `service-worker/sw.js`, `components/pwa/` — offline support, update prompt, connection status
 
 ## Deploying
 
@@ -31,7 +32,11 @@ The app is a standard Next.js project. On Vercel, import the GitHub repository; 
 
 Each purchase is a separate record. Calendar-day countdowns use the device's local date. The use-soon list includes everything due within seven days, including dates already passed. Quantity changes preserve dates. Finished/discarded entries can be restored using the latest Undo action. Storage failures do not update visible inventory; unreadable saved data is retained and editing is disabled. Cross-tab changes are detected to avoid accidental overwrites.
 
-The app supports home-screen launch with a manifest and icons; network access is still needed to load it. No offline service worker, push notifications, recipes, receipt scanning, or automatic opened/frozen adjustments are included.
+The app installs to the home screen and works offline after the first visit. A service worker (`service-worker/sw.js`, served at `/sw.js` by `app/sw.js/route.ts`) caches the page and its assets. Page loads try the network first and fall back to the cached copy when offline or after 3 seconds on a slow connection. Each deploy gets a new worker version; when one is ready, the app offers a Refresh instead of switching code mid-use, and checks for updates whenever it returns to the foreground. The header shows "Offline" when the device has no connection; changes still save on the device. The service worker only registers in production builds, so test it with `npm run build && npm start`.
+
+iPhone launch screens live in `public/splash/`. After changing the app icon, regenerate them with `node scripts/generate-splash-screens.mjs`.
+
+No push notifications, recipes, receipt scanning, or automatic opened/frozen adjustments are included.
 
 Shelf-life suggestions are editable starting points under the stated conditions, not food safety guarantees. Refrigerated suggestions use the shorter end of FoodSafety.gov ranges. Green onions use Iowa State Extension guidance. There are no automatic estimates for other storage locations.
 
