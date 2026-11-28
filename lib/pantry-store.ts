@@ -12,6 +12,7 @@ import {
   type Item,
   type PantryView,
 } from './pantry';
+import { SYNC_KEY, addDirty, changedIds, readSyncState, writeSyncState } from './sync-core';
 
 export type PantrySnapshot =
   | { status: 'loading' }
@@ -20,9 +21,10 @@ export type PantrySnapshot =
 
 const LOADING: PantrySnapshot = { status: 'loading' };
 const UNREADABLE: PantrySnapshot = { status: 'unreadable' };
-const WATCHED_KEYS = new Set([STORAGE_KEY, VIEW_KEY, UNIT_PREFERENCES_KEY]);
+const WATCHED_KEYS = new Set([STORAGE_KEY, VIEW_KEY, UNIT_PREFERENCES_KEY, SYNC_KEY]);
 
 const listeners = new Set<() => void>();
+const localChangeListeners = new Set<() => void>();
 let cached: { raw: string | null; snapshot: PantrySnapshot } | null = null;
 
 function emit() {
@@ -71,20 +73,49 @@ export function getPantrySnapshot(): PantrySnapshot {
 /**
  * Applies a change to the latest saved pantry. Throws a user-facing Error when
  * storage is unreadable, full, or was changed by another tab mid-write.
+ *
+ * Changes are recorded for upload when this device syncs with an account.
+ * Sync itself passes `{ fromSync: true }` so downloaded changes aren't re-uploaded.
  */
-export function updatePantry(change: (items: Item[]) => Item[]): Item[] {
+export function updatePantry(change: (items: Item[]) => Item[], options: { fromSync?: boolean } = {}): Item[] {
   const snapshot = getPantrySnapshot();
   if (snapshot.status !== 'ready') throw new Error('Pantry storage is unavailable.');
   const next = change(snapshot.items);
   try {
     saveSnapshot(localStorage, snapshot.raw, next);
   } catch (error) {
+    emit();
     if (error instanceof Error && /another window/.test(error.message)) throw error;
     throw new Error('Could not save your changes. Check available browser storage and try again. Your previous pantry is unchanged.');
-  } finally {
-    emit();
   }
+  if (!options.fromSync) recordChanges(snapshot.items, next);
+  emit();
+  if (!options.fromSync) localChangeListeners.forEach((listener) => listener());
   return next;
+}
+
+function recordChanges(before: Item[], after: Item[]) {
+  try {
+    const state = readSyncState(localStorage);
+    if (!state.userId) return; // Not linked to an account: nothing to upload.
+    const ids = changedIds(before, after);
+    if (ids.length) writeSyncState(localStorage, { ...state, dirty: addDirty(state.dirty, ids) });
+  } catch {
+    // The pantry itself saved; sync will re-upload everything after the next sign-in.
+  }
+}
+
+/** Notifies when this tab changes the pantry (not sync, not other tabs). */
+export function onLocalPantryChange(listener: () => void) {
+  localChangeListeners.add(listener);
+  return () => {
+    localChangeListeners.delete(listener);
+  };
+}
+
+/** Notifies listeners after sync bookkeeping changes outside updatePantry. */
+export function notifyStorageChanged() {
+  emit();
 }
 
 /** Saves a unit preference; returns false if this device could not store it. */

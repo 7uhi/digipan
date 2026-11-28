@@ -1,6 +1,6 @@
 # DigiPan
 
-A mobile-first personal pantry. Add purchases, edit quantities, and see groceries ordered by their estimated freshness dates. Data is stored only in this browser's local storage; there is no account sync or pantry backend. Clearing site data removes the inventory.
+A mobile-first personal pantry. Add purchases, edit quantities, and see groceries ordered by their estimated freshness dates. The pantry is saved on the device and works offline. Signing in with an email code (optional) backs it up to Supabase and syncs it across devices.
 
 ## Development
 
@@ -20,9 +20,33 @@ CI runs the same checks plus a build on every push to `main` and on pull request
 - `components/ui/` — the few shadcn/ui primitives the app uses
 - `hooks/use-pantry.ts` — React access to the pantry (items, save/remove/undo)
 - `lib/pantry.ts` — pure pantry logic: validation, dates, freshness, filters (unit tested)
-- `lib/pantry-store.ts` — browser storage layer; the seam to replace when adding server sync
+- `lib/pantry-store.ts` — browser storage layer; records changed items for sync
+- `lib/sync-core.ts` — pure sync logic (what to upload, how to merge downloads), unit tested
+- `lib/sync.ts`, `lib/supabase.ts` — sync engine, sign-in and sign-out
+- `components/account/` — header sync status and the account sheet
+- `supabase/` — database migration and the sign-in email template
 - `lib/webmcp.ts` — optional browser agent tools
 - `service-worker/sw.js`, `components/pwa/` — offline support, update prompt, connection status
+
+## Sync with Supabase
+
+Sync is optional: without the two environment variables below, DigiPan runs device-only and shows no sign-in.
+
+**One-time setup**
+
+1. Create a project at supabase.com.
+2. **Database:** SQL Editor → New query → paste `supabase/migrations/20261128000000_pantry_items.sql` → Run.
+3. **Sign-in email:** Authentication → Emails → Templates. In both **Magic link** and **Confirm signup**, set the subject to "Your DigiPan sign-in code" and the body to `supabase/templates/sign-in-code.html`. The app signs in with a typed code rather than a link because, on iPhone, links open in Safari instead of the home-screen app.
+4. **Keys:** Project Settings → API Keys. Copy the Project URL and the publishable key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `.env.example`): in `.env.local` for development, and in Vercel for Production and Preview. Redeploy after adding them.
+5. **Email delivery:** Supabase's built-in email only reaches your own team's addresses, a few per hour. Before inviting anyone else, add a custom SMTP provider (for example Resend) under Authentication → Emails → SMTP Settings.
+
+**How it works**
+
+- The device copy is always what the app shows, so everything works offline. Each change marks the item as changed; sync uploads changed items, then downloads anything changed elsewhere since the last sync.
+- Sync runs shortly after each change, when the app opens or returns to the foreground, when the connection returns, and every minute while it's open.
+- Removed items are kept on the server as tombstones (`deleted_at`) so other devices learn about removals. If two devices edit the same item, the later upload wins.
+- On first sign-in, items already on the device are added to the account. Signing out removes the pantry from that device only; it stays in the account. If a different account signs in on a device, the previous account's items are cleared from it rather than merged.
+- Row Level Security limits every row to its owner.
 
 ## Deploying
 

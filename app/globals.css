@@ -1127,3 +1127,87 @@ body {
 .save-button {
   bottom: env(safe-area-inset-bottom);
 }
+
+/* Account button and sheet. */
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  background: #fff;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+.account-button:hover {
+  background: #f4f7f1;
+}
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a3aea7;
+}
+.status-dot.ok {
+  background: #72a257;
+}
+.status-dot.busy {
+  background: #d1a23c;
+}
+.status-dot.warn {
+  background: #c4562f;
+}
+.code-input {
+  font-size: 24px !important;
+  letter-spacing: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.account-links button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  color: #193f32;
+}
+.sync-panel {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #edf3e7;
+  color: #436446;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.sync-panel.error {
+  background: #fbebe7;
+  color: #a03f2f;
+}
+.sync-panel.offline,
+.sync-panel.syncing,
+.sync-panel.pending {
+  background: #f1f3f1;
+  color: #4d5a52;
+}
+.sync-time {
+  font-size: 13px;
+  opacity: 0.85;
+}
+@media (max-width: 359px) {
+  .account-button .label-extra {
+    display: none;
+  }
+}

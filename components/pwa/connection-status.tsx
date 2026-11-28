@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 
-function subscribe(onChange: () => void) {
+export function subscribeToConnection(onChange: () => void) {
   window.addEventListener('online', onChange);
   window.addEventListener('offline', onChange);
   return () => {
@@ -12,7 +12,7 @@ function subscribe(onChange: () => void) {
 }
 
 export function ConnectionStatus() {
-  const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
+  const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => true);
   return online ? (
     <span className="personal-label">
       <span />
