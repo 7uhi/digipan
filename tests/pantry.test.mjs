@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {today,addDays,remaining,freshness,validDate,decode,encode,consumeOne,validateItem,saveSnapshot,STORAGE_KEY} from '../lib/pantry.ts';
+import {today,addDays,remaining,freshness,validDate,decode,encode,consumeOne,stepQuantity,validateItem,saveSnapshot,STORAGE_KEY} from '../lib/pantry.ts';
 const egg={id:'eggs-1',name:'Eggs',quantity:2.5,unit:'eggs',location:'Fridge',purchased:'2026-09-01',target:'2026-09-22'};
 test('freshness thresholds and inclusive use-soon range',()=>{
  for(const [days,label] of [[8,'Estimated freshness'],[7,'Use within a week'],[4,'Use within a week'],[3,'Use within 3 days'],[1,'Use within 3 days'],[0,'Estimated date today'],[-1,'Past estimated date']]) assert.equal(freshness(days).label,label);
@@ -24,6 +24,13 @@ test('separate purchases and fractional quantities survive save/reload',()=>{
  assert.deepEqual(updated[1],second);
  assert.deepEqual(consumeOne([{...egg,quantity:.5}],egg.id),[]);
 });
+test('whole-unit steps preserve fractional remainders through save and reload',()=>{
+ for(const [quantity,expected] of [[1.1,.1],[1.0000001,.0000001],[2.12345678,1.12345678]]) {
+   const [item]=decode(encode(consumeOne([{...egg,quantity}],egg.id)));
+   assert.equal(item.quantity,expected);
+   assert.equal(stepQuantity(item.quantity,1),quantity);
+ }
+});
 test('editing quantity preserves manually chosen target dates',()=>{
  const edited={...egg,quantity:5,target:'2026-09-09'};
  assert.equal(decode(encode(consumeOne([edited],egg.id)))[0].target,'2026-09-09');
@@ -38,6 +45,7 @@ test('saving is atomic from the app perspective; failures leave previous state i
  let raw=null;
  const storage={getItem:key=>{assert.equal(key,STORAGE_KEY);return raw;},setItem:(_key,next)=>{raw=next;}};
  const first=saveSnapshot(storage,null,[egg]);
+ assert.throws(()=>saveSnapshot(storage,first,[egg,egg]),/Duplicate/);
  assert.deepEqual(decode(raw),[egg]);
  const removed=saveSnapshot(storage,first,[]);
  assert.deepEqual(decode(raw),[]);

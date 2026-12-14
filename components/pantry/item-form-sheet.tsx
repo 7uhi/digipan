@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowUpRight, Info, Minus, Plus } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import {
@@ -10,6 +10,7 @@ import {
   foodKey,
   readUnitPreferences,
   remaining,
+  stepQuantity,
   suggestedUnit,
   today,
   type Item,
@@ -20,6 +21,7 @@ import { goodForChoices, goodForLabel, shortDate } from '@/lib/pantry-display';
 import { FoodIcon } from './food-icon';
 import { LOCATION_ICONS, LOCATIONS } from './shared';
 import { UnitPicker } from './unit-picker';
+import './batch.css';
 
 /** The four-point star that marks a catalog suggestion. */
 function Sparkle() {
@@ -36,19 +38,29 @@ type Draft = {
   name: string;
   quantity: string;
   unit: string;
+  manualUnit: boolean;
   location: Location;
   purchased: string;
-  days: string;
-  target: string;
+  /** An unset value follows the catalog. An explicitly cleared field stays blank. */
+  days?: string;
+  target?: string;
   mode: Mode;
-  /** True while `days` holds the catalog suggestion rather than the user's own choice. */
-  suggested: boolean;
   /** True when "Other" is chosen: a custom number of days or an exact date. */
   other: boolean;
 };
 
 function findFood(name: string) {
   return FOODS.find((f) => foodKey(f.name) === foodKey(name));
+}
+
+function quickPicks(items: Item[], term: string) {
+  const picks = new Map<string, string>();
+  for (const { name } of [...items.slice().reverse(), ...FOODS]) {
+    const key = foodKey(name);
+    if (key.includes(term) && key !== term && !picks.has(key)) picks.set(key, name);
+    if (picks.size === 4) break;
+  }
+  return [...picks.values()];
 }
 
 /** Catalog suggestions only cover the fridge. */
@@ -58,7 +70,7 @@ function suggestionFor(food: Food | undefined, location: Location) {
 
 function initialDraft(item: Item | null): Draft {
   if (!item) {
-    return { name: '', quantity: '1', unit: 'items', location: 'Fridge', purchased: today(), days: '', target: '', mode: 'duration', suggested: false, other: false };
+    return { name: '', quantity: '1', unit: 'items', manualUnit: false, location: 'Fridge', purchased: today(), mode: 'duration', other: false };
   }
   const days = remaining(item.target, item.purchased);
   const onChip = goodForChoices(suggestionFor(findFood(item.name), item.location)).includes(days);
@@ -66,12 +78,12 @@ function initialDraft(item: Item | null): Draft {
     name: item.name,
     quantity: String(item.quantity),
     unit: item.unit,
+    manualUnit: true,
     location: item.location,
     purchased: item.purchased,
     days: String(days),
-    target: item.target,
+    target: onChip ? undefined : item.target,
     mode: onChip ? 'duration' : 'date',
-    suggested: false,
     other: !onChip,
   };
 }
@@ -85,7 +97,7 @@ type Props = {
   date: string;
   disabled: boolean;
   /** Saves the item; throws a user-facing Error if it cannot. */
-  onSave: (item: Item, replacingId: string | null) => void;
+  onSave: (item: Item, replacingId: string | null, another: boolean) => void;
 };
 
 export function ItemFormSheet({ open, onOpenChange, item, ...formProps }: Props) {
@@ -105,6 +117,8 @@ export function ItemFormSheet({ open, onOpenChange, item, ...formProps }: Props)
 }
 
 function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 'onOpenChange'>) {
+  const nameInput = useRef<HTMLInputElement>(null);
+  const [batch, setBatch] = useState({ count: 0, last: '' });
   const [draft, setDraft] = useState(() => initialDraft(item));
   const [formError, setFormError] = useState('');
   const [showSource, setShowSource] = useState(false);
@@ -112,55 +126,45 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
   const food = findFood(draft.name);
   const suggestion = suggestionFor(food, draft.location);
   const choices = goodForChoices(suggestion);
-  const targetPreview =
-    draft.mode === 'date' ? draft.target : draft.days.trim() ? addDays(draft.purchased, Number(draft.days)) : '';
+  const duration = draft.days ?? String(suggestion ?? '');
+  const other = draft.other || (duration !== '' && !choices.includes(Number(duration)));
+  const targetPreview = draft.target ?? (duration ? addDays(draft.purchased, Number(duration)) : '');
   const quantity = Number(draft.quantity);
   const now = date || today();
   const term = foodKey(draft.name);
-  const picks = editing || food ? [] : FOODS.filter((f) => foodKey(f.name).includes(term)).slice(0, 4);
+  const picks = editing || food ? [] : quickPicks(items, term);
 
   function changeName(name: string) {
+    if (draft.manualUnit || term === foodKey(name)) {
+      setDraft({ ...draft, name });
+      return;
+    }
     let preferences: UnitPreferences = {};
     try {
       preferences = readUnitPreferences(localStorage);
     } catch {
       // Adding items still works if preferences cannot be read.
     }
-    const match = findFood(name);
-    setDraft((d) => ({
-      ...d,
-      name,
-      ...(foodKey(d.name) !== foodKey(name) ? { unit: suggestedUnit(name, preferences, items) } : {}),
-      // When editing, the saved date stays until Good for is changed on purpose.
-      ...(!editing && match && d.location === 'Fridge' && d.mode === 'duration'
-        ? { days: String(match.days), suggested: true, other: false }
-        : d.suggested
-          ? { days: '', suggested: false }
-          : {}),
-    }));
+    setDraft({ ...draft, name, unit: suggestedUnit(name, preferences, items) });
   }
 
-  function changeLocation(location: Location) {
-    setDraft((d) => {
-      const days = suggestionFor(findFood(d.name), location);
-      if (days !== null && d.mode === 'duration' && (d.suggested || !d.days.trim())) {
-        return { ...d, location, days: String(days), suggested: true, other: false };
-      }
-      return { ...d, location, ...(d.suggested ? { days: '', suggested: false } : {}) };
-    });
+  function changeMode(mode: Mode) {
+    if (mode === draft.mode) return;
+    if (mode === 'duration' && draft.target !== undefined) {
+      const days = remaining(draft.target, draft.purchased);
+      setDraft({ ...draft, mode, other: true, days: days >= 0 ? String(days) : '', target: undefined });
+    } else {
+      setDraft({ ...draft, mode, other: true });
+    }
   }
 
-  function chooseDays(days: number) {
-    setDraft((d) => ({ ...d, mode: 'duration', days: String(days), other: false, suggested: days === suggestion }));
-  }
-
-  function changeQuantity(step: number) {
+  function changeQuantity(step: 1 | -1) {
     const current = Number.isFinite(quantity) ? quantity : 0;
-    const next = Math.round((current + step) * 1000000) / 1000000;
+    const next = stepQuantity(current, step);
     if (next > 0) setDraft((d) => ({ ...d, quantity: String(next) }));
   }
 
-  function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError('');
     if (!targetPreview) {
@@ -176,11 +180,20 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
       purchased: draft.purchased,
       target: targetPreview,
     };
+    const another = !editing && (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'another';
     try {
-      onSave(next, item?.id ?? null);
+      onSave(next, item?.id ?? null, another);
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Check the item details.');
+      return;
     }
+    if (!another) return;
+    setBatch({ count: batch.count + 1, last: next.name });
+    setDraft({ ...initialDraft(null), location: next.location, purchased: next.purchased });
+    setShowSource(false);
+    nameInput.current?.focus();
+    const body = event.currentTarget.closest('.sheet-body');
+    if (body) body.scrollTop = 0;
   }
 
   const boughtLabel =
@@ -189,10 +202,14 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
 
   return (
     <form onSubmit={submit} className="item-form">
+      <p className="batch-status" role="status">
+        {batch.count > 0 && `${batch.last} added · ${batch.count} saved this session`}
+      </p>
       <label className="name-field">
         <FoodIcon name={draft.name} location={draft.location} size="lg" />
         <span className="sr-only">Item name</span>
         <input
+          ref={nameInput}
           required
           maxLength={100}
           value={draft.name}
@@ -204,9 +221,9 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
       </label>
       {picks.length > 0 && (
         <div className="quick-picks" role="group" aria-label="Suggestions">
-          {picks.map((f) => (
-            <button type="button" key={f.name} className="chip small" onClick={() => changeName(f.name)}>
-              {f.name}
+          {picks.map((name) => (
+            <button type="button" key={name} className="chip small" onClick={() => changeName(name)}>
+              <span>{name}</span>
             </button>
           ))}
         </div>
@@ -223,7 +240,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
           <input
             type="number"
             required
-            min="0.000001"
+            min="0"
             step="any"
             inputMode="decimal"
             aria-label="Quantity"
@@ -234,7 +251,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
             <Plus size={20} strokeWidth={2.6} aria-hidden="true" />
           </button>
         </div>
-        <UnitPicker key={foodKey(draft.name)} value={draft.unit} onChange={(unit) => setDraft((d) => ({ ...d, unit }))} />
+        <UnitPicker key={draft.manualUnit ? 'manual' : term} value={draft.unit} onChange={(unit) => setDraft((d) => ({ ...d, unit, manualUnit: true }))} />
       </div>
 
       <h3 className="form-label" id="location-label">
@@ -250,7 +267,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
               role="radio"
               aria-checked={draft.location === place}
               className="place-tile"
-              onClick={() => changeLocation(place)}
+              onClick={() => setDraft({ ...draft, location: place })}
             >
               <Icon size={26} strokeWidth={1.8} aria-hidden="true" />
               {place}
@@ -287,7 +304,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
       )}
       <div className="good-for" role="radiogroup" aria-labelledby="good-for-label">
         {choices.map((days) => {
-          const selected = !draft.other && draft.mode === 'duration' && draft.days.trim() !== '' && Number(draft.days) === days;
+          const selected = !other && Number(duration) === days;
           const isSuggestion = days === suggestion;
           return (
             <button
@@ -296,7 +313,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
               role="radio"
               aria-checked={selected}
               className={`chip${isSuggestion ? ' suggested' : ''}`}
-              onClick={() => chooseDays(days)}
+              onClick={() => setDraft({ ...draft, mode: 'duration', days: String(days), target: undefined, other: false })}
               aria-label={isSuggestion ? `${goodForLabel(days)}, suggested` : undefined}
             >
               {isSuggestion && <Sparkle />}
@@ -307,15 +324,15 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
         <button
           type="button"
           role="radio"
-          aria-checked={draft.other}
+          aria-checked={other}
           className="chip"
-          onClick={() => setDraft((d) => ({ ...d, other: true, suggested: false }))}
+          onClick={() => setDraft({ ...draft, other: true })}
         >
           Other
         </button>
       </div>
 
-      {draft.other && (
+      {other && (
         <div className="other-panel">
           <div className="segmented" role="radiogroup" aria-label="Estimate by">
             {(['duration', 'date'] as const).map((mode) => (
@@ -324,7 +341,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
                 key={mode}
                 role="radio"
                 aria-checked={draft.mode === mode}
-                onClick={() => setDraft((d) => ({ ...d, mode, target: mode === 'date' ? targetPreview : d.target }))}
+                onClick={() => changeMode(mode)}
               >
                 {mode === 'duration' ? 'Days' : 'Package date'}
               </button>
@@ -340,8 +357,8 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
                 max="36500"
                 step="1"
                 inputMode="numeric"
-                value={draft.days}
-                onChange={(e) => setDraft({ ...draft, days: e.target.value, suggested: false })}
+                value={duration}
+                onChange={(e) => setDraft({ ...draft, days: e.target.value, other: true })}
                 placeholder="e.g. 10"
               />
             </label>
@@ -352,7 +369,7 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
                 type="date"
                 required
                 min={draft.purchased}
-                value={draft.target}
+                value={targetPreview}
                 onChange={(e) => setDraft({ ...draft, target: e.target.value })}
               />
             </label>
@@ -388,15 +405,24 @@ function ItemForm({ item, items, date, disabled, onSave }: Omit<Props, 'open' | 
         )}
       </p>
 
-      {formError && (
-        <p role="alert" className="form-error">
-          {formError}
-        </p>
-      )}
-      <button type="submit" className="primary-button save-button" disabled={disabled}>
-        {!editing && <Plus size={20} strokeWidth={2.8} aria-hidden="true" />}
-        <span>{saveLabel}</span>
-      </button>
+      <div className="form-submit">
+        {formError && (
+          <p role="alert" className="form-error">
+            {formError}
+          </p>
+        )}
+        <div className={editing ? undefined : 'button-pair'}>
+          <button type="submit" className="primary-button save-button" disabled={disabled}>
+            {!editing && <Plus size={20} strokeWidth={2.8} aria-hidden="true" />}
+            <span>{saveLabel}</span>
+          </button>
+          {!editing && (
+            <button type="submit" value="another" className="secondary-button" disabled={disabled}>
+              Save &amp; add another
+            </button>
+          )}
+        </div>
+      </div>
     </form>
   );
 }

@@ -40,17 +40,33 @@ export function validateItem(value: unknown): asserts value is Item {
   const item = value as Item;
   if (!item || typeof item.id !== 'string' || !item.id || typeof item.name !== 'string' || !item.name.trim() || item.name.length > 100 || !Number.isFinite(item.quantity) || item.quantity <= 0 || typeof item.unit !== 'string' || !item.unit.trim() || item.unit.length > 30 || !['Fridge','Freezer','Pantry'].includes(item.location) || !validDate(item.purchased) || !validDate(item.target) || item.target < item.purchased) throw new Error('Check the item name, positive quantity, and dates. The target date must be on or after purchase.');
 }
+function validateItems(items: Item[]) {
+  const ids = new Set<string>();
+  for (const item of items) {
+    validateItem(item);
+    if (ids.has(item.id)) throw new Error('Duplicate pantry IDs');
+    ids.add(item.id);
+  }
+}
 export function decode(raw: string | null): Item[] {
   if (raw === null) return [];
   const data = JSON.parse(raw);
   if (data.version !== 1 || !Array.isArray(data.items)) throw new Error('Unsupported pantry data');
-  data.items.forEach(validateItem);
-  if (new Set(data.items.map((i: Item)=>i.id)).size !== data.items.length) throw new Error('Duplicate pantry IDs');
+  validateItems(data.items);
   return data.items;
 }
-export function encode(items: Item[]) { items.forEach(validateItem); return JSON.stringify({version:1,items}); }
+export function encode(items: Item[]) { validateItems(items); return JSON.stringify({version:1,items}); }
+
+/** Step by whole units without rounding away small remainders or exposing 1.1 - 1 noise. */
+export function stepQuantity(quantity: number, step: number) {
+  const value = String(quantity);
+  const next = quantity + step;
+  // Very small inputs such as 1e-7 already use scientific notation.
+  if (value.includes('e')) return next;
+  return Number(next.toFixed(value.split('.')[1]?.length ?? 0));
+}
 export function consumeOne(items: Item[], id: string) {
-  return items.flatMap(i=>i.id !== id ? [i] : i.quantity <= 1 ? [] : [{...i,quantity: Math.round((i.quantity-1)*1000000)/1000000}]);
+  return items.flatMap(i=>i.id !== id ? [i] : i.quantity <= 1 ? [] : [{...i,quantity: stepQuantity(i.quantity,-1)}]);
 }
 
 export function saveSnapshot(storage: Pick<Storage, 'getItem' | 'setItem'>, expected: string | null, items: Item[]) {

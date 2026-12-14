@@ -13,6 +13,18 @@ Requires Node 22.13+.
 
 CI runs the same checks plus a build on every push to `main` and on pull requests.
 
+## Entering and finding purchases
+
+Use **Save & add another** to save each purchase immediately and keep entering groceries with the same purchase date and storage location. Search matches pantry names across the selected location. Quick picks include recent purchases and catalog matches.
+
+## File backups
+
+**Backups → Download backup** saves a plain JSON file with all purchases and readable preferences. Keep the file private. It excludes account credentials and sync state.
+
+**Choose backup file** previews a file before replacing an unlinked device pantry. Even an empty backup replaces existing items. Download a copy first. You can undo a restore until the panel closes if nothing else has changed. Files over 20 MiB, duplicate IDs and invalid dates are rejected. Inventory-only version 1 files leave preferences unchanged.
+
+To protect synced data, replacement is unavailable on a linked device. If you sign in later, the existing first-sign-in rules apply to the restored purchases.
+
 ## Project layout
 
 - `app/` — Next.js App Router entry (`page.tsx`, `layout.tsx`, global styles)

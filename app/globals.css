@@ -1194,6 +1194,11 @@ a {
     padding-left: 16px;
     padding-right: 16px;
   }
+  .pantry-tools .chip,
+  .location-chips .chip {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
   .stepper button {
     width: 44px;
     height: 44px;
@@ -1214,4 +1219,69 @@ a {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.pantry-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.pantry-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  height: 44px;
+  padding: 0 14px;
+  color: var(--muted-ink);
+  background: white;
+  border-radius: 24px;
+  border: 1px solid var(--hairline);
+}
+.pantry-search:focus-within {
+  outline: 2px solid var(--green);
+}
+.pantry-search input {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 16px;
+  outline: none;
+}
+.backup-panel {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted-ink);
+}
+.backup-panel h2 {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 800;
+}
+.backup-panel h3,
+.backup-panel h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  color: var(--ink);
+  font-weight: 750;
+}
+.backup-summary,
+.backup-preview {
+  display: grid;
+  gap: 10px;
+  background: var(--sunken);
+  border-radius: 20px;
+  padding: 16px;
+}
+.backup-summary[role='status'] {
+  background: var(--sage-bg);
+}
+.restore-warning {
+  color: var(--coral-text);
 }
