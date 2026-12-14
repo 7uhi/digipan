@@ -13,6 +13,7 @@ import {
   updatePantry,
 } from '@/lib/pantry-store';
 import { registerPantryTools } from '@/lib/webmcp';
+import { itemKey } from '@/lib/sync-core';
 
 const NO_ITEMS: Item[] = [];
 const UNREADABLE_MESSAGE =
@@ -20,6 +21,13 @@ const UNREADABLE_MESSAGE =
 
 function messageOf(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
+}
+
+function requireCurrent(items: Item[], original: Item) {
+  const current = items.find(item => item.id === original.id);
+  if (!current || itemKey(current) !== itemKey(original)) {
+    throw new Error('This purchase changed or was removed. Reopen it to see the latest details.');
+  }
 }
 
 export function usePantry() {
@@ -48,25 +56,30 @@ export function usePantry() {
    * user-facing Error if the item is invalid or could not be saved.
    * Returns whether the unit preference was also remembered.
    */
-  const save = useCallback((item: Item, replacingId: string | null) => {
+  const save = useCallback((item: Item, replacingId: string | null, original: Item | null) => {
     validateItem(item);
     if (item.purchased > today()) throw new Error('Choose today or an earlier purchase date.');
     updatePantry((current) => {
       if (replacingId === null) return [...current, item];
-      if (!current.some((i) => i.id === replacingId)) {
-        throw new Error('This item was removed in another window. Close this form and try again.');
-      }
+      if (original?.id !== replacingId || item.id !== replacingId) throw new Error('Reopen this purchase to edit it.');
+      requireCurrent(current, original);
       return current.map((i) => (i.id === replacingId ? item : i));
     });
     setSaveError('');
     return rememberItemUnit(item);
   }, []);
 
-  const remove = useCallback((item: Item) => apply((current) => current.filter((i) => i.id !== item.id)), [apply]);
+  const remove = useCallback((item: Item) => apply((current) => {
+    requireCurrent(current, item);
+    return current.filter((i) => i.id !== item.id);
+  }), [apply]);
 
   /** Puts a removed item back. */
   const restore = useCallback(
-    (item: Item) => apply((current) => [...current.filter((i) => i.id !== item.id), item]),
+    (item: Item) => apply((current) => {
+      if (current.some(i => i.id === item.id)) throw new Error('This purchase is already in your pantry.');
+      return [...current, item];
+    }),
     [apply],
   );
 
@@ -74,7 +87,10 @@ export function usePantry() {
   const consume = useCallback(
     (item: Item): 'updated' | 'finished' | 'failed' => {
       const finished = item.quantity <= 1;
-      if (!apply((current) => consumeOne(current, item.id))) return 'failed';
+      if (!apply((current) => {
+        requireCurrent(current, item);
+        return consumeOne(current, item.id);
+      })) return 'failed';
       return finished ? 'finished' : 'updated';
     },
     [apply],
@@ -103,7 +119,7 @@ export function usePantry() {
     [],
   );
 
-  return { loaded, blocked, items, error, save, remove, restore, consume };
+  return { loaded, blocked, items, error, save, remove, restore, consume, clearError: () => setSaveError('') };
 }
 
 export function usePantryView() {

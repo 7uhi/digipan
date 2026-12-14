@@ -11,8 +11,9 @@ import {
   saveSnapshot,
   type Item,
   type PantryView,
-} from './pantry';
-import { SYNC_KEY, addDirty, changedIds, readSyncState, writeSyncState } from './sync-core';
+} from './pantry.ts';
+import { SYNC_KEY, addDirty, changedIds, readSyncState, writeSyncState } from './sync-core.ts';
+import { restoreBackup, type PantryBackup } from './backup.ts';
 
 export type PantrySnapshot =
   | { status: 'loading' }
@@ -116,6 +117,16 @@ export function onLocalPantryChange(listener: () => void) {
 /** Notifies listeners after sync bookkeeping changes outside updatePantry. */
 export function notifyStorageChanged() {
   emit();
+}
+
+/** Replacing a device-only pantry must not schedule an account upload. */
+export function restoreLocalBackup(expectedRaw: string | null, backup: PantryBackup) {
+  if (getPantrySnapshot().status !== 'ready') throw new Error('Pantry storage is unavailable.');
+  try {
+    return restoreBackup(localStorage, expectedRaw, backup);
+  } finally {
+    emit();
+  }
 }
 
 /** Saves a unit preference; returns false if this device could not store it. */

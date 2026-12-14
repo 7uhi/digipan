@@ -1,12 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { HardDrive, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePantry } from '@/hooks/use-pantry';
 import { useToday } from '@/hooks/use-today';
-import { filterPantry, type Item, type Location } from '@/lib/pantry';
+import { foodKey, filterPantry, type Item, type Location } from '@/lib/pantry';
 import { groupPantry } from '@/lib/pantry-display';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { BackupPanel } from './backup-panel';
 import { EmptyPantry, NoMatches, ProtectedPantry } from './empty-pantry';
 import { ItemDetailsSheet } from './item-details-sheet';
 import { ItemFormSheet } from './item-form-sheet';
@@ -17,6 +19,9 @@ export function PantryApp() {
   const pantry = usePantry();
   const { loaded, blocked, items } = pantry;
   const date = useToday();
+  const [backups, setBackups] = useState(false);
+  const backupTrigger = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState<Location | 'all'>('all');
   const [form, setForm] = useState<{ open: boolean; item: Item | null }>({ open: false, item: null });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -24,9 +29,16 @@ export function PantryApp() {
   const detailOrigin = useRef<HTMLElement | null>(null);
 
   const selected = items.find((item) => item.id === selectedId);
-  const visible = filterPantry(items, locationFilter, 'all', date);
+  const search = foodKey(query);
+  const matches = (item: Item) => foodKey(item.name).includes(search);
+  const visible = filterPantry(search ? items.filter(matches) : items, locationFilter, 'all', date);
   const groups = groupPantry(visible, date);
   const showList = loaded && !blocked && items.length > 0;
+
+  function showAll() {
+    setLocationFilter('all');
+    setQuery('');
+  }
 
   function openForm(item: Item | null = null) {
     setForm({ open: true, item });
@@ -37,10 +49,13 @@ export function PantryApp() {
     setSelectedId(item.id);
   }
 
-  function saveItem(item: Item, replacingId: string | null) {
-    const unitRemembered = pantry.save(item, replacingId); // throws to the form on failure
-    setForm((f) => ({ ...f, open: false }));
-    toast.success(replacingId ? 'Item updated' : `${item.name} added`);
+  function saveItem(item: Item, replacingId: string | null, another: boolean) {
+    const unitRemembered = pantry.save(item, replacingId, form.item); // throws to the form on failure
+    if (!matches(item) || (locationFilter !== 'all' && item.location !== locationFilter)) showAll();
+    if (!another) {
+      setForm((f) => ({ ...f, open: false }));
+      toast.success(replacingId ? 'Item updated' : `${item.name} added`);
+    }
     if (!unitRemembered) toast.warning('Your item was saved, but its unit preference could not be remembered on this device.');
   }
 
@@ -86,6 +101,19 @@ export function PantryApp() {
           </div>
         )}
 
+        {loaded && !blocked && (
+          <div className="pantry-tools">
+            {showList && (
+              <label className="pantry-search">
+                <Search size={18} aria-hidden="true" />
+                <input type="search" aria-label="Search pantry" placeholder="Search pantry" value={query} onChange={e => setQuery(e.target.value)} />
+              </label>
+            )}
+            <button className="chip" aria-haspopup="dialog" ref={backupTrigger} onClick={() => setBackups(true)}>
+              <HardDrive size={17} aria-hidden="true" /> Backups
+            </button>
+          </div>
+        )}
         {!loaded ? (
           <div className="loading-rows" aria-label="Loading pantry" role="status">
             <span />
@@ -111,8 +139,8 @@ export function PantryApp() {
               ))}
             </div>
 
-            {!visible.length && locationFilter !== 'all' ? (
-              <NoMatches place={locationFilter} onClear={() => setLocationFilter('all')} />
+            {!visible.length ? (
+              <NoMatches place={search ? undefined : locationFilter} onClear={showAll} />
             ) : (
               <>
                 {groups.hero && (
@@ -139,6 +167,23 @@ export function PantryApp() {
         </button>
       )}
 
+      <BottomSheet
+        open={backups}
+        onOpenChange={setBackups}
+        title="Pantry backups"
+        focusSheet
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          backupTrigger.current?.focus();
+        }}
+      >
+        <BackupPanel count={items.length} blocked={blocked} onClose={() => setBackups(false)} onRestore={() => {
+          toast.dismiss();
+          pantry.clearError();
+          setSelectedId(null);
+          showAll();
+        }} />
+      </BottomSheet>
       <ItemDetailsSheet
         item={selected}
         date={date}

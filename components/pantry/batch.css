@@ -1,0 +1,34 @@
+.item-form .batch-status:not(:empty) {
+  margin: 0 36px 12px 0;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.quick-picks .chip {
+  max-width: 100%;
+}
+.quick-picks .chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.form-sheet .sheet-body {
+  scroll-padding-bottom: 88px;
+}
+.item-form .form-submit {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-block: 10px;
+  background: var(--cream);
+}
+.form-submit .save-button {
+  width: 100%;
+}
+.form-submit .button-pair button {
+  padding: 0 10px;
+  font-size: 16px;
+  line-height: 1.15;
+}

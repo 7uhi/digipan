@@ -38,10 +38,10 @@ export function ProtectedPantry() {
   );
 }
 
-export function NoMatches({ place, onClear }: { place: string; onClear: () => void }) {
+export function NoMatches({ place, onClear }: { place?: string; onClear: () => void }) {
   return (
     <div className="empty-state compact">
-      <h2>Nothing in the {place.toLowerCase()}</h2>
+      <h2>{place ? 'Nothing in the ' + place.toLowerCase() : 'No matching groceries'}</h2>
       <button className="secondary-button" onClick={onClear}>
         Show all
       </button>
