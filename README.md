@@ -49,9 +49,11 @@ Sync is optional: without the two environment variables below, DigiPan runs devi
 
 1. Create a project at supabase.com.
 2. **Database:** SQL Editor → New query → paste `supabase/migrations/20261128000000_pantry_items.sql` → Run.
-3. **Sign-in email:** Authentication → Emails → Templates. In both **Magic link** and **Confirm signup**, set the subject to "Your DigiPan sign-in code" and the body to `supabase/templates/sign-in-code.html`. The app signs in with a typed code rather than a link because, on iPhone, links open in Safari instead of the home-screen app.
-4. **Keys:** Project Settings → API Keys. Copy the Project URL and the publishable key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `.env.example`): in `.env.local` for development, and in Vercel for Production and Preview. Redeploy after adding them.
-5. **Email delivery:** Supabase's built-in email only reaches your own team's addresses, a few per hour. Before inviting anyone else, add a custom SMTP provider (for example Resend) under Authentication → Emails → SMTP Settings.
+3. **Email delivery:** Authentication → Emails → SMTP Settings → add a custom SMTP provider (for example Resend). Do this before the next step: on the Free plan, projects created since June 3, 2026 can't edit email templates while they use Supabase's built-in email, which also only reaches your own team's addresses.
+4. **Sign-in email:** Authentication → Emails → Templates. In both **Magic link** and **Confirm signup**, set the subject to "Your DigiPan sign-in code" and the body to `supabase/templates/sign-in-code.html`. The app signs in with a typed code rather than a link because, on iPhone, links open in Safari instead of the home-screen app.
+5. **Keys:** Project Settings → API Keys. Copy the Project URL and the publishable key into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (see `.env.example`): in `.env.local` for development, and in Vercel for Production and Preview. Redeploy after adding them.
+
+The Free plan pauses projects after about a week of low activity (resume them from the dashboard) and includes no automatic backups, so download a backup from the app now and then.
 
 **How it works**
 
